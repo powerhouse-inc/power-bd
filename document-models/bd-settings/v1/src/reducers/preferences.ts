@@ -1,10 +1,16 @@
 import type { BdSettingsPreferencesOperations } from "document-models/bd-settings/v1";
 import {
+  DuplicateShareError,
   InvalidDueWindowError,
   InvalidQuarterError,
   InvalidRetentionError,
+  InvalidShareExpiryError,
+  InvalidShareSecretError,
   InvalidTimeZoneError,
   NegativeTargetError,
+  NotShareableError,
+  ShareAlreadyStoppedError,
+  ShareNotFoundError,
   TargetNotFoundError,
   VaultDriveRequiredError,
 } from "../../gen/preferences/error.js";
@@ -70,5 +76,63 @@ export const bdSettingsPreferencesOperations: BdSettingsPreferencesOperations =
       if (index === -1)
         throw new TargetNotFoundError(`Target ${action.input.id} not found`);
       targets.splice(index, 1);
+    },
+    createShareOperation(state, action) {
+      // Settings saved before sharing existed have no list yet.
+      state.shares ??= [];
+      const { id, documentId, documentType, secretHash, createdAt, expiresAt } =
+        action.input;
+      if (!/^[0-9a-f]{64}$/.test(secretHash))
+        throw new InvalidShareSecretError(
+          "The link's fingerprint must be 64 hexadecimal characters",
+        );
+      if (
+        ![
+          "powerbd/opportunity",
+          "powerbd/lead",
+          "powerbd/contact",
+          "powerbd/proposal",
+          "powerbd/market",
+          "powerbd/decision",
+          "powerbd/investor-list",
+          "powerbd/playbook",
+        ].includes(documentType)
+      )
+        throw new NotShareableError(
+          `A ${documentType} record can't be shared by link`,
+        );
+      if (!(Date.parse(expiresAt) > Date.parse(createdAt)))
+        throw new InvalidShareExpiryError(
+          "A link must run out after it is made",
+        );
+      if (state.shares.some((s) => s.id === id))
+        throw new DuplicateShareError(`Share ${id} already exists`);
+      // One open link per record: making a new one stops the one before it.
+      for (const share of state.shares) {
+        if (share.documentId === documentId && !share.revokedAt) {
+          share.revokedAt = createdAt;
+          share.revokedBy = action.input.createdBy ?? null;
+        }
+      }
+      state.shares.push({
+        id,
+        documentId,
+        documentType,
+        secretHash,
+        createdBy: action.input.createdBy ?? null,
+        createdAt,
+        expiresAt,
+        revokedBy: null,
+        revokedAt: null,
+      });
+    },
+    revokeShareOperation(state, action) {
+      const share = (state.shares ?? []).find((s) => s.id === action.input.id);
+      if (!share)
+        throw new ShareNotFoundError(`Share ${action.input.id} not found`);
+      if (share.revokedAt)
+        throw new ShareAlreadyStoppedError("This link was already stopped");
+      share.revokedAt = action.input.revokedAt;
+      share.revokedBy = action.input.revokedBy ?? null;
     },
   };

@@ -56,6 +56,7 @@ Light is the default. Dark applies under Connect's `.dark` class on the root ele
 - **Owner colours.** An owner's mark takes one of six tones (blue, green, purple, pink, brown, yellow) from the member's place on the team list. Red and orange are never an owner's colour: they mean slipping.
 - **People-only actions** (approving or marking a message sent, approving positioning, answering a decision, go or no-go, marking a submission) carry the `people-only` mark (`.pb-btn__people`).
 - **Confidential items** always carry the `lock` icon and the purple callout.
+- **A record visible outside the team says so.** Its Share button is blue and reads "Shared" (`.pb-btn--shared`); the panel (`.pb-share__panel`) says before sharing that everything in the record is shown, warns in purple with the lock when it holds confidential items (`.pb-share__warn`), and says what happens beside "Replace link" and "Stop sharing".
 - **Contrast.** Body and secondary text, links and button labels meet WCAG AA (4.5:1) in both themes. Keep it that way when changing a token.
 - **Content of any length.** Titles, conditions, sources and questions are written by people and by the agent, and can be a paragraph or a web address. Nothing they write may widen a page or squeeze its neighbour (`kit/layout-rules.test.ts` checks the first four):
   - **A stack is one bounded column.** `.pb-section`, `.pb-stack`, `.pb-list` and every other one-column grid sets `grid-template-columns: minmax(0, 1fr)`. A grid without it grows to its longest word.

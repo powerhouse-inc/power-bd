@@ -26,6 +26,7 @@ type BdSettingsState {
   vaultDriveId: PHID
   retentionMonths: Int!
   targets: [Target!]
+  shares: [Share!]
 }
 
 type TeamMember {
@@ -47,6 +48,18 @@ enum TargetMetric {
   PROPOSALS_SENT
   VALUE_PROPOSED
   LEADS_WON
+}
+
+type Share {
+  id: OID!
+  documentId: PHID!
+  documentType: String!
+  secretHash: String!
+  createdBy: EthereumAddress
+  createdAt: DateTime!
+  expiresAt: DateTime!
+  revokedBy: EthereumAddress
+  revokedAt: DateTime
 }
 
 # team
@@ -98,4 +111,20 @@ input SetTargetInput {
 
 input RemoveTargetInput {
   id: OID!
+}
+
+input CreateShareInput {
+  id: OID!
+  documentId: PHID!
+  documentType: String!
+  secretHash: String!
+  createdBy: EthereumAddress
+  createdAt: DateTime!
+  expiresAt: DateTime!
+}
+
+input RevokeShareInput {
+  id: OID!
+  revokedBy: EthereumAddress
+  revokedAt: DateTime!
 }

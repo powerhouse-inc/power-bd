@@ -1,4 +1,5 @@
 import { generateId } from "document-model";
+import { SharedLinks } from "./SharedLinks.js";
 import { ErrorLine } from "../../components/shared/ErrorLine.js";
 import {
   actions,
@@ -379,6 +380,7 @@ export function SettingsDetail({
         </p>
       </div>
       <AccessSection team={state.teamMembers} />
+      <SharedLinks state={state} send={(action, onErrors) => dispatchWith(dispatch, action, onErrors)} />
       {children}
     </div>
   );

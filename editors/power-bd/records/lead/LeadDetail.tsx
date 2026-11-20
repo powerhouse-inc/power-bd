@@ -1,3 +1,4 @@
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 import { useToday } from "../../components/shared/useToday.js";
 import { enumValue, FITS, LEAD_KINDS, LEAD_SOURCES, LEAD_STATUSES } from "../../kit/enums.js";
 import type { Fit } from "document-models/lead";
@@ -119,6 +120,7 @@ export function LeadDetail({
           </span>
         ) : null}
         <span className="pb-toolbar__spacer" />
+        <ShareRecord document={document} />
         <button type="button" className="pb-btn pb-btn--sm" onClick={() => setBriefFor({})}>
           <Icon name="note" />
           Prepare a brief

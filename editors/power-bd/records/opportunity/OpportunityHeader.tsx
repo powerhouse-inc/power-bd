@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { VOCABULARY } from "../../../../design-system/vocabulary.js";
 import { fmtDayIn } from "../../components/shared/relationship/common.js";
 import { Icon } from "../../components/Icon.js";
@@ -6,12 +7,15 @@ import type { statusPath } from "../../kit/funding/index.js";
 /** The page title with its status tag, and the status path beneath. */
 export function OpportunityHeader({
   name,
+  actions,
   ourZone,
   status,
   path,
   goDecision,
   personLabel,
 }: {
+  /** What the header offers at its end: sharing. */
+  actions?: ReactNode;
   ourZone: string;
   name: string | null | undefined;
   status: string;
@@ -37,6 +41,8 @@ export function OpportunityHeader({
             {statusTerm.label}
           </span>
         ) : null}
+        {actions ? <span className="pb-flex-1" /> : null}
+        {actions}
       </div>
 
       <ol className="pb-path pb-mt-6 pb-mb-8">

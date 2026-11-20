@@ -43,6 +43,7 @@ export type Link = { id: string; noun: string; name: string };
 export type DeleteVerdict =
   | { may: true }
   | { may: false; why: "sent"; stillOpen: boolean }
+  | { may: false; why: "shared" }
   | { may: false; why: "linked"; links: Link[] };
 
 /** Whether a record of this type can be deleted at all; the space's own records never are. */
@@ -71,7 +72,7 @@ export function linksTo(record: RecordLike, others: readonly RecordLike[]): Link
   const needle = JSON.stringify(id);
   return others
     .filter((o) => o.header.id !== id && o.header.documentType.startsWith("powerbd/"))
-    .filter((o) => JSON.stringify(o.state ?? null).includes(needle))
+    .filter((o) => JSON.stringify(withoutShares(o) ?? null).includes(needle))
     .map((o) => ({
       id: o.header.id,
       noun: NOUNS[o.header.documentType] ?? "record",
@@ -79,9 +80,25 @@ export function linksTo(record: RecordLike, others: readonly RecordLike[]): Link
     }));
 }
 
+/** A record's content without the settings' list of links, which names records it shares and does not depend on them. */
+function withoutShares(record: RecordLike): unknown {
+  if (record.header.documentType !== "powerbd/settings") return record.state;
+  const state = record.state as { global?: Record<string, unknown> } | null | undefined;
+  return state?.global ? { ...state, global: { ...state.global, shares: null } } : state;
+}
+
+/** Whether the record has an open link: one that was not stopped and, when the time is given, has not run out. */
+function isShared(record: RecordLike, others: readonly RecordLike[], now?: string): boolean {
+  return others
+    .filter((o) => o.header.documentType === "powerbd/settings")
+    .flatMap((o) => ((o.state as { global?: { shares?: { documentId: string; revokedAt?: string | null; expiresAt: string }[] | null } } | null)?.global?.shares ?? []))
+    .some((s) => s.documentId === record.header.id && !s.revokedAt && (!now || Date.parse(s.expiresAt) > Date.parse(now)));
+}
+
 /** Whether a record may be deleted now, and why not; null for the space's own records, which never are. */
-export function deleteVerdict(record: RecordLike, others: readonly RecordLike[]): DeleteVerdict | null {
+export function deleteVerdict(record: RecordLike, others: readonly RecordLike[], now?: string): DeleteVerdict | null {
   if (!isDeletable(record.header.documentType)) return null;
+  if (isShared(record, others, now)) return { may: false, why: "shared" };
   if (record.header.documentType === "powerbd/proposal" && wasSent(record))
     return { may: false, why: "sent", stillOpen: globalOf(record).status === "SENT" };
   const links = linksTo(record, others);
@@ -124,7 +141,9 @@ export function deleteWords(documentType: string, verdict: DeleteVerdict): Delet
   const keepHistory = instead ? ` To keep its history, ${instead} instead.` : "";
   const refusal = verdict.may
     ? null
-    : verdict.why === "sent"
+    : verdict.why === "shared"
+      ? `This ${noun} is shared by link with people outside the team. Stop sharing it first, then delete it.`
+      : verdict.why === "sent"
       ? `A sent proposal stays as the record of what the client received.${verdict.stillOpen ? " If it no longer stands, withdraw it." : ""}`
       : `Other records link to this ${noun}: ${listOf(verdict.links)}. Change or delete those first${instead ? `, or ${instead} instead` : ""}.`;
   return {
@@ -146,7 +165,7 @@ export function agentDeleteRefusal(documentId: string, records: readonly RecordL
   if (!records) return "The space's records could not be read, so whether this record may be deleted is unknown. Try again in a moment.";
   const target = records.find((r) => r.header.id === documentId || r.header.slug === documentId);
   if (!target) return "Only the BD space's records can be deleted from the chat.";
-  const verdict = deleteVerdict(target, records);
+  const verdict = deleteVerdict(target, records, new Date().toISOString());
   if (!verdict) return "The settings, playbook and investor list are the space's own records: they are never deleted.";
   return deleteWords(target.header.documentType, verdict).refusal;
 }

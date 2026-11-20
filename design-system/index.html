@@ -38,6 +38,7 @@
         <a href="#list-move">Moving a row</a>
         <a href="#callouts">Callouts</a>
         <a href="#deleting">Deleting a record</a>
+        <a href="#sharing">Sharing a record by link</a>
         <a href="#content-length">Content of any length</a>
         <a href="#quarter">This quarter and the forecast</a>
         <a href="#lists">Next steps and history</a>
@@ -579,6 +580,33 @@
           </section>
 
           <!-- ============================== THIS QUARTER AND THE FORECAST ============================== -->
+          <section class="ds-section" id="sharing">
+            <h2 class="ds-section__title">Sharing a record by link</h2>
+            <p class="ds-section__lead">One button in the record's header. Before sharing it says what the other person will see: everything in the record. When the record holds confidential items, a purple line says how many and that they will be seen. After, it shows the link once, with the reason. While a link is open the button itself turns blue and reads "Shared", so nobody forgets the record is visible outside; the panel then offers to replace the link or stop it, each with a line that says what happens.</p>
+            <div class="ds-demo ds-demo--wide">
+              <div class="ds-pane pb-root">
+                <div class="pb-row" style="gap: 24px; align-items: flex-start">
+                  <div class="pb-stack"><div class="ds-label">Not shared</div><button type="button" class="pb-btn pb-btn--sm"><i data-icon="link"></i>Share</button></div>
+                  <div class="pb-stack"><div class="ds-label">Shared</div><button type="button" class="pb-btn pb-btn--sm pb-btn--shared" title="Shared by link until Sat 19 Dec"><i data-icon="link"></i>Shared</button></div>
+                  <div class="pb-popover pb-share__panel" style="position: static" role="dialog" aria-label="Share">
+                    <p class="pb-share__title">Share this funding opportunity with someone outside the team</p>
+                    <p class="pb-small">Anyone with the link can read everything in this funding opportunity as it is now, without an account: its history, its people and its linked notes' titles too. They can't change it, and they see no other record.</p>
+                    <p class="pb-share__warn"><i data-icon="lock"></i>This funding opportunity holds 1 confidential item. Anyone with the link will see it.</p>
+                    <div class="pb-share__made">
+                      <input class="pb-input pb-mono" readonly aria-label="The link" value="https://bd.larkspur.example/api/@powerhousedao/power-bd/shared/…" />
+                      <div class="pb-row"><button type="button" class="pb-btn pb-btn--primary pb-btn--sm"><i data-icon="copy"></i>Copy link</button><button type="button" class="pb-btn pb-btn--ghost pb-btn--sm"><i data-icon="external"></i>Open what they see</button></div>
+                      <p class="pb-reassure"><i data-icon="alert-circle"></i>Copy the link now: it is shown only once. Only its fingerprint is kept, so nobody can read it back later.</p>
+                    </div>
+                    <div class="pb-row"><span class="pb-small pb-muted">Works for</span><select class="pb-select pb-select--inline" aria-label="Works for"><option>30 days</option></select><button type="button" class="pb-btn pb-btn--sm">Replace link</button></div>
+                    <hr class="pb-divider" />
+                    <div class="pb-row"><button type="button" class="pb-btn pb-btn--sm pb-btn--danger">Stop sharing</button></div>
+                    <p class="pb-reassure"><i data-icon="shield"></i>The link stops working at once. Nothing in the funding opportunity changes.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section class="ds-section" id="content-length">
             <h2 class="ds-section__title">Content of any length</h2>
             <p class="ds-section__lead">People and the agent write whole sentences, paste web addresses and name decisions as questions. No text, however long, may widen a page or squeeze its neighbour into a sliver. Long prose gets a row of its own, not a table cell: the state leads as a tag that is also its control, the text takes the full width, and where it says so sits under it as a short link. A linked note shows its whole title. An optional addition is a quiet offer, not a field. Every demo below is filled with the longest content we expect.</p>

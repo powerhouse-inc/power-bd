@@ -1,3 +1,4 @@
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 import { isPlaybookDocument } from "document-models/playbook";
 import { useDriveNodes, useRecordById } from "../../components/data/driveData.js";
 import { EmptyPlace } from "../../components/EmptyPlace.js";
@@ -23,5 +24,9 @@ export function PlaybookView() {
         />
       </div>
     );
-  return <PlaybookDetail state={document.state.global} dispatch={dispatch} />;
+  return <PlaybookDetail
+      state={document.state.global}
+      dispatch={dispatch}
+      actions={<ShareRecord document={document} />}
+    />;
 }

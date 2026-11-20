@@ -1,3 +1,4 @@
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 import { type DocumentDispatch, useSelectedDriveId } from "@powerhousedao/reactor-browser";
 import { useState } from "react";
 import type { Action } from "document-model";
@@ -166,7 +167,11 @@ export function InvestorListDetail({
   return (
     <div className="pb-page pb-page--wide">
       <div className="pb-page__head">
-        <h1 className="pb-page__title">Investors</h1>
+        <div className="pb-page__head--row">
+          <h1 className="pb-page__title">Investors</h1>
+          <span className="pb-flex-1" />
+          <ShareRecord document={document} />
+        </div>
         <p className="pb-page__sub">
           Organisations only. People join as contacts once we engage.
         </p>

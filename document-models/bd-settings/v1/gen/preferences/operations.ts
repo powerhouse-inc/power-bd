@@ -5,7 +5,9 @@
 import { type SignalDispatch } from "document-model";
 import type { BdSettingsGlobalState } from "../types.js";
 import type {
+  CreateShareAction,
   RemoveTargetAction,
+  RevokeShareAction,
   SetDueWindowAction,
   SetRetentionAction,
   SetTargetAction,
@@ -42,6 +44,16 @@ export interface BdSettingsPreferencesOperations {
   removeTargetOperation: (
     state: BdSettingsGlobalState,
     action: RemoveTargetAction,
+    dispatch?: SignalDispatch,
+  ) => void;
+  createShareOperation: (
+    state: BdSettingsGlobalState,
+    action: CreateShareAction,
+    dispatch?: SignalDispatch,
+  ) => void;
+  revokeShareOperation: (
+    state: BdSettingsGlobalState,
+    action: RevokeShareAction,
     dispatch?: SignalDispatch,
   ) => void;
 }

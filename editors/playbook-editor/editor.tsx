@@ -1,3 +1,4 @@
+import { ShareRecord } from "../power-bd/components/shared/ShareRecord.js";
 import type { EditorProps } from "document-model";
 import {
   useSelectedPlaybookDocument,
@@ -14,7 +15,11 @@ export default function Editor(props: EditorProps<PlaybookDocument, PlaybookActi
   const [document, dispatch] = useEditorRecord(props.document, selectedDispatch);
   return (
     <RecordFrame document={document} kind="playbook">
-      <PlaybookDetail state={document.state.global} dispatch={dispatch} />
+      <PlaybookDetail
+      state={document.state.global}
+      dispatch={dispatch}
+      actions={<ShareRecord document={document} />}
+    />
     </RecordFrame>
   );
 }

@@ -1,4 +1,5 @@
 import { useUser, type DocumentDispatch } from "@powerhousedao/reactor-browser";
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 import { generateId } from "document-model";
 import {
   type ProposalAction,
@@ -158,6 +159,7 @@ export function ProposalDetail({
     <FindingsContext.Provider value={findingFlags(findings)}>
       <div className="pb-page pb-page--wide">
         <ProposalHead
+          actions={<ShareRecord document={document} />}
           s={s}
           leadName={lead?.name}
           organisationId={lead?.organisationId}

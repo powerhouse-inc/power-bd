@@ -189,3 +189,26 @@ describe("what the agent may delete", () => {
     expect(agentDeleteRefusal("market-0001", undefined)).toMatch(/could not be read/);
   });
 });
+
+describe("a record shared by link", () => {
+  const market = record("market-9", "powerbd/market", "Finance operations", { name: "Finance operations" });
+  const settings = (shares: object[] | null) => record("settings-9", "powerbd/settings", "Settings", { teamMembers: [], shares });
+  const share = (over: object = {}) => ({ id: "s", documentId: "market-9", documentType: "powerbd/market", expiresAt: "2026-12-20T00:00:00.000Z", revokedAt: null, ...over });
+  const NOW = "2026-11-20T00:00:00.000Z";
+
+  it("stays until sharing is stopped, and says so", () => {
+    const verdict = deleteVerdict(market, [market, settings([share()])], NOW);
+    expect(verdict).toEqual({ may: false, why: "shared" });
+    expect(deleteWords("powerbd/market", verdict!).refusal).toBe(
+      "This market is shared by link with people outside the team. Stop sharing it first, then delete it.",
+    );
+    expect(deleteVerdict(market, [market, settings([share()])])).toEqual({ may: false, why: "shared" });
+  });
+
+  it("may go once its link was stopped or ran out: the settings' list is a trail, not a link", () => {
+    expect(deleteVerdict(market, [market, settings([share({ revokedAt: "2026-11-19T00:00:00.000Z" })])], NOW)).toEqual({ may: true });
+    expect(deleteVerdict(market, [market, settings([share({ expiresAt: "2026-11-01T00:00:00.000Z" })])], NOW)).toEqual({ may: true });
+    expect(deleteVerdict(market, [market, settings(null), record("settings-0", "powerbd/settings", "Settings")], NOW)).toEqual({ may: true });
+    expect(deleteVerdict(market, [market, { header: { id: "s0", documentType: "powerbd/settings", name: "Settings" }, state: null }], NOW)).toEqual({ may: true });
+  });
+});

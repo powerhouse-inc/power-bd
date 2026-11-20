@@ -16,9 +16,9 @@
           "initialValue": ""
         },
         "global": {
-          "schema": "type BdSettingsState {\n  teamMembers: [TeamMember!]!\n  timeZone: String\n  dueWindowDays: Int!\n  vaultDriveId: PHID\n  retentionMonths: Int!\n  targets: [Target!]\n}\n\ntype TeamMember {\n  id: OID!\n  name: String!\n  address: EthereumAddress!\n  active: Boolean!\n}\n\ntype Target {\n  id: OID!\n  quarter: String!\n  metric: TargetMetric!\n  value: Float!\n}\n\nenum TargetMetric {\n  MEETINGS_HELD\n  PROPOSALS_SENT\n  VALUE_PROPOSED\n  LEADS_WON\n}\n",
+          "schema": "type BdSettingsState {\n  teamMembers: [TeamMember!]!\n  timeZone: String\n  dueWindowDays: Int!\n  vaultDriveId: PHID\n  retentionMonths: Int!\n  targets: [Target!]\n  shares: [Share!]\n}\n\ntype TeamMember {\n  id: OID!\n  name: String!\n  address: EthereumAddress!\n  active: Boolean!\n}\n\ntype Target {\n  id: OID!\n  quarter: String!\n  metric: TargetMetric!\n  value: Float!\n}\n\nenum TargetMetric {\n  MEETINGS_HELD\n  PROPOSALS_SENT\n  VALUE_PROPOSED\n  LEADS_WON\n}\n\ntype Share {\n  id: OID!\n  documentId: PHID!\n  documentType: String!\n  secretHash: String!\n  createdBy: EthereumAddress\n  createdAt: DateTime!\n  expiresAt: DateTime!\n  revokedBy: EthereumAddress\n  revokedAt: DateTime\n}\n",
           "examples": [],
-          "initialValue": "{\"teamMembers\":[],\"timeZone\":null,\"dueWindowDays\":14,\"vaultDriveId\":null,\"retentionMonths\":12,\"targets\":[]}"
+          "initialValue": "{\"teamMembers\":[],\"timeZone\":null,\"dueWindowDays\":14,\"vaultDriveId\":null,\"retentionMonths\":12,\"targets\":[],\"shares\":[]}"
         }
       },
       "modules": [
@@ -253,6 +253,72 @@
                   "name": "TargetNotFoundError",
                   "code": "TARGET_NOT_FOUND",
                   "description": "No target has this id",
+                  "template": ""
+                }
+              ],
+              "examples": [],
+              "scope": "global"
+            },
+            {
+              "id": "c73ac851-eb82-4825-bf6e-eca7556a8b3c",
+              "name": "CREATE_SHARE",
+              "description": "Share a record by link",
+              "schema": "input CreateShareInput {\n  id: OID!\n  documentId: PHID!\n  documentType: String!\n  secretHash: String!\n  createdBy: EthereumAddress\n  createdAt: DateTime!\n  expiresAt: DateTime!\n}",
+              "template": "Share a record by link",
+              "reducer": "// Settings saved before sharing existed have no list yet.\nstate.shares ??= [];\nconst { id, documentId, documentType, secretHash, createdAt, expiresAt } = action.input;\nif (!/^[0-9a-f]{64}$/.test(secretHash)) throw new InvalidShareSecretError(\"The link's fingerprint must be 64 hexadecimal characters\");\nif (![\"powerbd/opportunity\", \"powerbd/lead\", \"powerbd/contact\", \"powerbd/proposal\", \"powerbd/market\", \"powerbd/decision\", \"powerbd/investor-list\", \"powerbd/playbook\"].includes(documentType)) throw new NotShareableError(`A ${documentType} record can't be shared by link`);\nif (!(Date.parse(expiresAt) > Date.parse(createdAt))) throw new InvalidShareExpiryError(\"A link must run out after it is made\");\nif (state.shares.some((s) => s.id === id)) throw new DuplicateShareError(`Share ${id} already exists`);\n// One open link per record: making a new one stops the one before it.\nfor (const share of state.shares) {\n  if (share.documentId === documentId && !share.revokedAt) {\n    share.revokedAt = createdAt;\n    share.revokedBy = action.input.createdBy ?? null;\n  }\n}\nstate.shares.push({\n  id,\n  documentId,\n  documentType,\n  secretHash,\n  createdBy: action.input.createdBy ?? null,\n  createdAt,\n  expiresAt,\n  revokedBy: null,\n  revokedAt: null,\n});",
+              "errors": [
+                {
+                  "id": "f0c0fc8e-6528-4e1a-9a27-b43f9f37ff7c",
+                  "name": "InvalidShareSecretError",
+                  "code": "INVALID_SHARE_SECRET",
+                  "description": "The fingerprint is not a SHA-256 in hexadecimal",
+                  "template": ""
+                },
+                {
+                  "id": "fb77de52-e070-4262-b3be-30eb7503421a",
+                  "name": "NotShareableError",
+                  "code": "NOT_SHAREABLE",
+                  "description": "This kind of record can't be shared by link",
+                  "template": ""
+                },
+                {
+                  "id": "7f71d71f-1ddb-4e78-844f-97a8170e705c",
+                  "name": "InvalidShareExpiryError",
+                  "code": "INVALID_SHARE_EXPIRY",
+                  "description": "The link runs out before it is made",
+                  "template": ""
+                },
+                {
+                  "id": "dea10005-751d-41ec-b914-00525c9177dd",
+                  "name": "DuplicateShareError",
+                  "code": "DUPLICATE_SHARE",
+                  "description": "A share has this id already",
+                  "template": ""
+                }
+              ],
+              "examples": [],
+              "scope": "global"
+            },
+            {
+              "id": "863a90fd-ad81-4c22-9ed0-7356555b85c4",
+              "name": "REVOKE_SHARE",
+              "description": "Stop sharing a record",
+              "schema": "input RevokeShareInput {\n  id: OID!\n  revokedBy: EthereumAddress\n  revokedAt: DateTime!\n}",
+              "template": "Stop sharing a record",
+              "reducer": "const share = (state.shares ?? []).find((s) => s.id === action.input.id);\nif (!share) throw new ShareNotFoundError(`Share ${action.input.id} not found`);\nif (share.revokedAt) throw new ShareAlreadyStoppedError(\"This link was already stopped\");\nshare.revokedAt = action.input.revokedAt;\nshare.revokedBy = action.input.revokedBy ?? null;",
+              "errors": [
+                {
+                  "id": "b2dcc738-fcc2-4d06-868d-1f796a17f043",
+                  "name": "ShareNotFoundError",
+                  "code": "SHARE_NOT_FOUND",
+                  "description": "No share has this id",
+                  "template": ""
+                },
+                {
+                  "id": "3b6fffb2-66d7-4f4c-bcbe-61ceb8e147ca",
+                  "name": "ShareAlreadyStoppedError",
+                  "code": "SHARE_ALREADY_STOPPED",
+                  "description": "The link was already stopped",
                   "template": ""
                 }
               ],

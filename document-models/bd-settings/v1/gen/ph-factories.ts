@@ -21,6 +21,7 @@ export function defaultGlobalState(): BdSettingsGlobalState {
     vaultDriveId: null,
     retentionMonths: 12,
     targets: [],
+    shares: [],
   };
 }
 

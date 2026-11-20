@@ -4,7 +4,9 @@
  */
 import type { Action } from "document-model";
 import type {
+  CreateShareInput,
   RemoveTargetInput,
+  RevokeShareInput,
   SetDueWindowInput,
   SetRetentionInput,
   SetTargetInput,
@@ -36,6 +38,14 @@ export type RemoveTargetAction = Action & {
   type: "REMOVE_TARGET";
   input: RemoveTargetInput;
 };
+export type CreateShareAction = Action & {
+  type: "CREATE_SHARE";
+  input: CreateShareInput;
+};
+export type RevokeShareAction = Action & {
+  type: "REVOKE_SHARE";
+  input: RevokeShareInput;
+};
 
 export type BdSettingsPreferencesAction =
   | SetTimeZoneAction
@@ -43,4 +53,6 @@ export type BdSettingsPreferencesAction =
   | SetVaultDriveAction
   | SetRetentionAction
   | SetTargetAction
-  | RemoveTargetAction;
+  | RemoveTargetAction
+  | CreateShareAction
+  | RevokeShareAction;

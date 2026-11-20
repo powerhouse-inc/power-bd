@@ -5,6 +5,7 @@ import { useDriveDocuments, useDriveWritable, useDriveWrite } from "../data/driv
 import { Icon } from "../Icon.js";
 import { useGoToPlace } from "../PlaceContext.js";
 import { ErrorLine } from "./ErrorLine.js";
+import { useNow } from "./useNow.js";
 import { useSetSelectedNode } from "./useOpenRecord.js";
 
 /** Why a record could not be deleted, for its page when it opens again. */
@@ -39,7 +40,8 @@ export function DeleteRecord({ document }: { document: PHDocument }) {
     failures.delete(id);
   }, [id]);
   // Until the space's records have loaded, what links to this one is unknown: nothing is offered.
-  const verdict = useMemo(() => (documents ? deleteVerdict(document, documents) : null), [document, documents]);
+  const now = useNow();
+  const verdict = useMemo(() => (documents ? deleteVerdict(document, documents, now) : null), [document, documents, now]);
   if (!verdict || !writable) return null;
   const type = document.header.documentType;
   const words = deleteWords(type, verdict);

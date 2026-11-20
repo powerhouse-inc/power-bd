@@ -71,10 +71,21 @@ export type AddTeamMemberInput = {
 export type BdSettingsState = {
   dueWindowDays: Scalars["Int"]["output"];
   retentionMonths: Scalars["Int"]["output"];
+  shares: Maybe<Array<Share>>;
   targets: Maybe<Array<Target>>;
   teamMembers: Array<TeamMember>;
   timeZone: Maybe<Scalars["String"]["output"]>;
   vaultDriveId: Maybe<Scalars["PHID"]["output"]>;
+};
+
+export type CreateShareInput = {
+  createdAt: Scalars["DateTime"]["input"];
+  createdBy?: InputMaybe<Scalars["EthereumAddress"]["input"]>;
+  documentId: Scalars["PHID"]["input"];
+  documentType: Scalars["String"]["input"];
+  expiresAt: Scalars["DateTime"]["input"];
+  id: Scalars["OID"]["input"];
+  secretHash: Scalars["String"]["input"];
 };
 
 export type DeactivateTeamMemberInput = {
@@ -87,6 +98,12 @@ export type ReactivateTeamMemberInput = {
 
 export type RemoveTargetInput = {
   id: Scalars["OID"]["input"];
+};
+
+export type RevokeShareInput = {
+  id: Scalars["OID"]["input"];
+  revokedAt: Scalars["DateTime"]["input"];
+  revokedBy?: InputMaybe<Scalars["EthereumAddress"]["input"]>;
 };
 
 export type SetDueWindowInput = {
@@ -110,6 +127,18 @@ export type SetTimeZoneInput = {
 
 export type SetVaultDriveInput = {
   driveId: Scalars["PHID"]["input"];
+};
+
+export type Share = {
+  createdAt: Scalars["DateTime"]["output"];
+  createdBy: Maybe<Scalars["EthereumAddress"]["output"]>;
+  documentId: Scalars["PHID"]["output"];
+  documentType: Scalars["String"]["output"];
+  expiresAt: Scalars["DateTime"]["output"];
+  id: Scalars["OID"]["output"];
+  revokedAt: Maybe<Scalars["DateTime"]["output"]>;
+  revokedBy: Maybe<Scalars["EthereumAddress"]["output"]>;
+  secretHash: Scalars["String"]["output"];
 };
 
 export type Target = {

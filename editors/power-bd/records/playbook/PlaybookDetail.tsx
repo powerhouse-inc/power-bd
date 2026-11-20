@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { PlaybookState } from "document-models/playbook";
 import { EmptyStart } from "../../components/EmptyStart.js";
 import { Icon } from "../../components/Icon.js";
@@ -13,9 +13,12 @@ import type { Dispatch } from "../../views/playbook/run.js";
 export function PlaybookDetail({
   state,
   dispatch,
+  actions,
 }: {
   state: PlaybookState;
   dispatch: Dispatch;
+  /** What the header offers at its end: sharing. */
+  actions?: ReactNode;
 }) {
   const empty =
     state.positioning.length +
@@ -25,11 +28,13 @@ export function PlaybookDetail({
   const [writing, setWriting] = useState(false);
   return (
     <div className="pb-page">
-      <div className="pb-page__head">
+      <div className="pb-page__head pb-page__head--row">
         <span className="pb-page__icon pb-page__icon--blue">
           <Icon name="playbook" />
         </span>
         <h1 className="pb-page__title">Playbook</h1>
+        {actions ? <span className="pb-flex-1" /> : null}
+        {actions}
       </div>
       {empty && (
         <EmptyStart

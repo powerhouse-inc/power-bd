@@ -18,6 +18,7 @@ export const PEOPLE_ONLY_ACTIONS = [
   "MARK_PROPOSAL_SENT",
   "APPROVE_SIZE",
   "REOPEN_SIZE",
+  "CREATE_SHARE",
 ] as const;
 
 export type PeopleOnlyAction = (typeof PEOPLE_ONLY_ACTIONS)[number];
@@ -34,4 +35,5 @@ export const PEOPLE_ONLY_STEPS: Record<PeopleOnlyAction, string> = {
   MARK_PROPOSAL_SENT: "marking a proposal sent",
   APPROVE_SIZE: "approving a market's figures",
   REOPEN_SIZE: "reopening a market's approved figures",
+  CREATE_SHARE: "sharing a record by link with someone outside the team",
 };

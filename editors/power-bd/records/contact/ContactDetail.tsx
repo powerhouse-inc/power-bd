@@ -1,3 +1,4 @@
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 import { NotesField } from "./NotesField.js";
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
@@ -89,6 +90,7 @@ export function ContactDetail({
         <h1 className="pb-page__title">{organisationLabel(s.name)}</h1>
         {archived && <span className="pb-tag pb-tag--default">Archived</span>}
         <span className="pb-flex-1" />
+        <ShareRecord document={document} />
         <button
           className="pb-btn pb-btn--sm"
           onClick={() =>

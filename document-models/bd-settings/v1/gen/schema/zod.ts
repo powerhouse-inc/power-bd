@@ -4,14 +4,17 @@ import * as z from "zod";
 import type {
   AddTeamMemberInput,
   BdSettingsState,
+  CreateShareInput,
   DeactivateTeamMemberInput,
   ReactivateTeamMemberInput,
   RemoveTargetInput,
+  RevokeShareInput,
   SetDueWindowInput,
   SetRetentionInput,
   SetTargetInput,
   SetTimeZoneInput,
   SetVaultDriveInput,
+  Share,
   Target,
   TargetMetric,
   TeamMember,
@@ -59,10 +62,30 @@ export function BdSettingsStateSchema(): z.ZodObject<
     __typename: z.literal("BdSettingsState").optional(),
     dueWindowDays: z.number(),
     retentionMonths: z.number(),
+    shares: z.array(z.lazy(() => ShareSchema())).nullish(),
     targets: z.array(z.lazy(() => TargetSchema())).nullish(),
     teamMembers: z.array(z.lazy(() => TeamMemberSchema())),
     timeZone: z.string().nullish(),
     vaultDriveId: z.string().nullish(),
+  });
+}
+
+export function CreateShareInputSchema(): z.ZodObject<
+  Properties<CreateShareInput>
+> {
+  return z.object({
+    createdAt: z.iso.datetime(),
+    createdBy: z
+      .string()
+      .regex(/^0x[a-fA-F0-9]{40}$/, {
+        error: "Invalid Ethereum address format",
+      })
+      .nullish(),
+    documentId: z.string(),
+    documentType: z.string(),
+    expiresAt: z.iso.datetime(),
+    id: z.string(),
+    secretHash: z.string(),
   });
 }
 
@@ -87,6 +110,21 @@ export function RemoveTargetInputSchema(): z.ZodObject<
 > {
   return z.object({
     id: z.string(),
+  });
+}
+
+export function RevokeShareInputSchema(): z.ZodObject<
+  Properties<RevokeShareInput>
+> {
+  return z.object({
+    id: z.string(),
+    revokedAt: z.iso.datetime(),
+    revokedBy: z
+      .string()
+      .regex(/^0x[a-fA-F0-9]{40}$/, {
+        error: "Invalid Ethereum address format",
+      })
+      .nullish(),
   });
 }
 
@@ -130,6 +168,31 @@ export function SetVaultDriveInputSchema(): z.ZodObject<
 > {
   return z.object({
     driveId: z.string(),
+  });
+}
+
+export function ShareSchema(): z.ZodObject<Properties<Share>> {
+  return z.object({
+    __typename: z.literal("Share").optional(),
+    createdAt: z.iso.datetime(),
+    createdBy: z
+      .string()
+      .regex(/^0x[a-fA-F0-9]{40}$/, {
+        error: "Invalid Ethereum address format",
+      })
+      .nullish(),
+    documentId: z.string(),
+    documentType: z.string(),
+    expiresAt: z.iso.datetime(),
+    id: z.string(),
+    revokedAt: z.iso.datetime().nullish(),
+    revokedBy: z
+      .string()
+      .regex(/^0x[a-fA-F0-9]{40}$/, {
+        error: "Invalid Ethereum address format",
+      })
+      .nullish(),
+    secretHash: z.string(),
   });
 }
 

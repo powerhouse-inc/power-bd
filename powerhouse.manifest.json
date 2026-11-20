@@ -99,6 +99,11 @@
     }
   ],
   "processors": [],
-  "subgraphs": [],
+  "subgraphs": [
+    {
+      "id": "shared-records",
+      "name": "shared-records"
+    }
+  ],
   "config": []
 }

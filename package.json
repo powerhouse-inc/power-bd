@@ -1,6 +1,6 @@
 {
   "name": "@powerhousedao/power-bd",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "Business development for Powerhouse teams: leads, funding opportunities, investors, proposals, decisions and the playbook in one drive app, linked to the Knowledge Vault.",
   "license": "AGPL-3.0-only",
   "files": [
@@ -98,6 +98,7 @@
     "@powerhousedao/knowledge-note": "1.0.54-dev.61",
     "@powerhousedao/ph-cli": "6.3.0-dev.1",
     "@powerhousedao/reactor": "6.3.0-dev.1",
+    "@powerhousedao/reactor-api": "6.3.0-dev.1",
     "@powerhousedao/reactor-browser": "6.3.0-dev.1",
     "@powerhousedao/reactor-mcp": "6.3.0-dev.1",
     "@powerhousedao/shared": "6.3.0-dev.1",
@@ -129,6 +130,7 @@
   },
   "peerDependencies": {
     "@powerhousedao/connect-core": "6.3.0-dev.1",
+    "@powerhousedao/reactor-api": "6.3.0-dev.1",
     "@powerhousedao/reactor-browser": "6.3.0-dev.1",
     "@tanstack/react-router": "^1.170.41",
     "document-model": "6.3.0-dev.1",

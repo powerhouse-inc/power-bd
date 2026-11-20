@@ -48,6 +48,7 @@ import { SubmissionsSection } from "./SubmissionsSection.js";
 import { useBdSettingsDocumentsInSelectedDrive, useContactDocumentsInSelectedDrive, useDecisionDocumentsInSelectedDrive, useOpportunityDocumentsInSelectedDrive } from "../../components/useDriveDocuments.js";
 import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
 import { DeleteRecord } from "../../components/shared/DeleteRecord.js";
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 
 /** The funding opportunity page: shown in the Funding place and in the thin editor. */
 export function OpportunityDetail({
@@ -121,6 +122,7 @@ export function OpportunityDetail({
   return (
     <div className="pb-page">
       <OpportunityHeader
+        actions={<ShareRecord document={document} />}
         ourZone={ourZone}
         name={s.name}
         status={s.status}

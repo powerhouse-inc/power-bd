@@ -4,7 +4,7 @@ import {
   setRetention,
   setTimeZone,
   setVaultDrive,
-  utils, isBdSettingsDocument, setTarget, removeTarget, SetTimeZoneInputSchema, SetDueWindowInputSchema, SetVaultDriveInputSchema, SetRetentionInputSchema, SetTargetInputSchema, RemoveTargetInputSchema } from "document-models/bd-settings/v1";
+  utils, isBdSettingsDocument, setTarget, removeTarget, createShare, revokeShare, CreateShareInputSchema, RevokeShareInputSchema, SetTimeZoneInputSchema, SetDueWindowInputSchema, SetVaultDriveInputSchema, SetRetentionInputSchema, SetTargetInputSchema, RemoveTargetInputSchema } from "document-models/bd-settings/v1";
 import { describe, expect, it } from "vitest";
 
 /** The error of each operation, in the order they were dispatched. */
@@ -21,6 +21,7 @@ describe("the drive's preferences", () => {
       vaultDriveId: null,
       retentionMonths: 12,
       targets: [],
+      shares: [],
     });
   });
 
@@ -167,5 +168,89 @@ describe("targets", () => {
     expect(SetDueWindowInputSchema().safeParse({ days: 14 }).success).toBe(true);
     expect(SetVaultDriveInputSchema().safeParse({}).success).toBe(false);
     expect(SetRetentionInputSchema().safeParse({ months: 12 }).success).toBe(true);
+  });
+});
+
+describe("sharing a record by link", () => {
+  const HASH = "a".repeat(64);
+  const share = (over: Partial<Parameters<typeof createShare>[0]> = {}) =>
+    createShare({
+      id: "s1",
+      documentId: "opp-1",
+      documentType: "powerbd/opportunity",
+      secretHash: HASH,
+      createdBy: "0x1111aaaa2222bbbb3333cccc4444dddd5555eeee",
+      createdAt: "2026-11-20T10:00:00.000Z",
+      expiresAt: "2026-12-20T10:00:00.000Z",
+      ...over,
+    });
+
+  it("records a link with its fingerprint, who made it and until when", () => {
+    const doc = reducer(utils.createDocument(), share());
+    expect(lastError(doc)).toBeUndefined();
+    expect(isBdSettingsDocument(doc)).toBe(true);
+    expect(doc.state.global.shares).toEqual([
+      {
+        id: "s1",
+        documentId: "opp-1",
+        documentType: "powerbd/opportunity",
+        secretHash: HASH,
+        createdBy: "0x1111aaaa2222bbbb3333cccc4444dddd5555eeee",
+        createdAt: "2026-11-20T10:00:00.000Z",
+        expiresAt: "2026-12-20T10:00:00.000Z",
+        revokedBy: null,
+        revokedAt: null,
+      },
+    ]);
+  });
+
+  it("keeps one open link per record: a new one stops the one before it", () => {
+    let doc = reducer(utils.createDocument(), share());
+    doc = reducer(doc, share({ id: "s2", documentId: "other", documentType: "powerbd/market", secretHash: "c".repeat(64) }));
+    doc = reducer(doc, share({ id: "s3", secretHash: "b".repeat(64), createdBy: undefined, createdAt: "2026-11-21T09:00:00.000Z" }));
+    const [first, other, second] = doc.state.global.shares ?? [];
+    expect(first.revokedAt).toBe("2026-11-21T09:00:00.000Z");
+    expect(first.revokedBy).toBeNull();
+    expect(other.revokedAt).toBeNull();
+    expect(second).toMatchObject({ id: "s3", createdBy: null, revokedAt: null });
+  });
+
+  it("refuses a bad fingerprint, another kind of record, a backwards expiry and a repeated id", () => {
+    const fresh = () => utils.createDocument();
+    expect(lastError(reducer(fresh(), share({ secretHash: "secret" })))).toBe("The link's fingerprint must be 64 hexadecimal characters");
+    expect(lastError(reducer(fresh(), share({ documentType: "powerbd/settings" })))).toBe("A powerbd/settings record can't be shared by link");
+    for (const documentType of ["powerbd/lead", "powerbd/contact", "powerbd/investor-list", "powerbd/playbook", "powerbd/proposal", "powerbd/market", "powerbd/decision"])
+      expect(lastError(reducer(fresh(), share({ documentType }))), documentType).toBeUndefined();
+    expect(lastError(reducer(fresh(), share({ expiresAt: "2026-11-20T10:00:00.000Z" })))).toBe("A link must run out after it is made");
+    expect(lastError(reducer(reducer(fresh(), share()), share()))).toBe("Share s1 already exists");
+    expect(CreateShareInputSchema().safeParse({ id: "s1" }).success).toBe(false);
+  });
+
+  it("stops a link once, with who and when", () => {
+    let doc = reducer(utils.createDocument(), share());
+    doc = reducer(doc, revokeShare({ id: "s1", revokedBy: "0x2222AAAA3333bbbb4444cccc5555dddd6666eeee", revokedAt: "2026-11-22T08:00:00.000Z" }));
+    expect(doc.state.global.shares?.[0]).toMatchObject({ revokedBy: "0x2222AAAA3333bbbb4444cccc5555dddd6666eeee", revokedAt: "2026-11-22T08:00:00.000Z" });
+    doc = reducer(doc, revokeShare({ id: "s1", revokedAt: "2026-11-23T08:00:00.000Z" }));
+    expect(lastError(doc)).toBe("This link was already stopped");
+    expect(lastError(reducer(doc, revokeShare({ id: "nope", revokedAt: "2026-11-23T08:00:00.000Z" })))).toBe("Share nope not found");
+    expect(RevokeShareInputSchema().safeParse({}).success).toBe(false);
+  });
+
+  it("copes with settings stored before sharing existed", () => {
+    const stored = () => {
+      const doc = utils.createDocument();
+      delete (doc.state.global as { shares?: unknown }).shares;
+      return doc;
+    };
+    expect(isBdSettingsDocument(stored())).toBe(true);
+    expect(lastError(reducer(stored(), revokeShare({ id: "s1", revokedAt: "2026-11-23T08:00:00.000Z" })))).toBe("Share s1 not found");
+    const made = reducer(stored(), share());
+    expect(made.state.global.shares).toHaveLength(1);
+  });
+
+  it("stops a link without naming who", () => {
+    let doc = reducer(utils.createDocument(), share());
+    doc = reducer(doc, revokeShare({ id: "s1", revokedAt: "2026-11-22T08:00:00.000Z" }));
+    expect(doc.state.global.shares?.[0].revokedBy).toBeNull();
   });
 });

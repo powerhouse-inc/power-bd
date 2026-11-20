@@ -4,7 +4,9 @@
  */
 import { createAction } from "document-model";
 import {
+  CreateShareInputSchema,
   RemoveTargetInputSchema,
+  RevokeShareInputSchema,
   SetDueWindowInputSchema,
   SetRetentionInputSchema,
   SetTargetInputSchema,
@@ -12,7 +14,9 @@ import {
   SetVaultDriveInputSchema,
 } from "../schema/zod.js";
 import type {
+  CreateShareInput,
   RemoveTargetInput,
+  RevokeShareInput,
   SetDueWindowInput,
   SetRetentionInput,
   SetTargetInput,
@@ -20,7 +24,9 @@ import type {
   SetVaultDriveInput,
 } from "../types.js";
 import type {
+  CreateShareAction,
   RemoveTargetAction,
+  RevokeShareAction,
   SetDueWindowAction,
   SetRetentionAction,
   SetTargetAction,
@@ -79,5 +85,23 @@ export const removeTarget = (input: RemoveTargetInput) =>
     { ...input },
     undefined,
     RemoveTargetInputSchema,
+    "global",
+  );
+
+export const createShare = (input: CreateShareInput) =>
+  createAction<CreateShareAction>(
+    "CREATE_SHARE",
+    { ...input },
+    undefined,
+    CreateShareInputSchema,
+    "global",
+  );
+
+export const revokeShare = (input: RevokeShareInput) =>
+  createAction<RevokeShareAction>(
+    "REVOKE_SHARE",
+    { ...input },
+    undefined,
+    RevokeShareInputSchema,
     "global",
   );

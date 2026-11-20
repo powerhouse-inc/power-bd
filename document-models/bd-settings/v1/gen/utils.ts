@@ -31,6 +31,7 @@ export const initialGlobalState: BdSettingsGlobalState = {
   vaultDriveId: null,
   retentionMonths: 12,
   targets: [],
+  shares: [],
 };
 export const initialLocalState: BdSettingsLocalState = {};
 

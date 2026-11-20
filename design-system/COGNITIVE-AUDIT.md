@@ -1630,3 +1630,24 @@ Asked on 2026-11-20, after a walkthrough of every place and record: "yes, do thi
 - **Language:** "Context", "Not set", and a plain sentence when a withdrawn decision is still relied on.
 - **Decision:** forms open when asked; the title is edited in place.
 - **Emotion:** a new record is a short, calm page.
+
+### Sharing a record by link (built, `components/shared/ShareRecord.tsx`, `records/settings/SharedLinks.tsx`, `kit/share/`, `subgraphs/shared-records/`; spec `.scratch/share-by-link/spec.md`)
+
+Asked on 2026-11-20: show one record to someone outside the team, as a shared slide from a drive is shown, without opening the space to them.
+
+**1. Checkpoints.** *Vision:* one button in the header; while a link is open it turns blue and reads "Shared", the one sign on the page that the record is visible outside. The page an outsider gets is a document, not the app: title, status, facts, tables. *Wayfinding:* Share sits where the record's other actions are; every open link is also listed in Settings under "Shared by link", each leading back to its record. *Memory:* "anyone with the link can view", as in the document tools people know. *Language:* "Share", "Shared", "Copy link", "Open what they see", "Replace link", "Stop sharing"; "fingerprint" is explained where it is used ("so nobody can read it back later"). *Decision:* what is left out is said before the person shares, not after; the link runs out by itself (30 days unless they choose 7 or 90); the two risky actions each carry a line saying exactly what happens. *Emotion:* the person can see what the other side sees ("Open what they see") and can undo sharing in one click, so sharing does not feel like letting go.
+
+**2. Concepts weighed:** A, task-oriented (one click copies a link, no panel; nobody learns what is left out); B, conventional (a share panel as in document tools, with "anyone with the link"); C, immersive (a full preview of the outsider's page inside the app before sharing; heavy for a one-minute task). Chosen: B, with C's preview as one link ("Open what they see") and A's speed (one click creates, one copies).
+
+**3. Implementation:** the secret is made in the browser and shown once; only its SHA-256 goes into the space's settings (`CREATE_SHARE`, `REVOKE_SHARE`). The page is served by the server's public route, built from an allow-list per kind (`sharedRecord`): confidential items, history, vault notes, decision questions, next steps, emails and phones are never named, and a test fills each with a marker and checks none reaches the page. The route holds a link to its own space and to four kinds of record. New parts: `.pb-share`, `.pb-share__panel`, `.pb-btn--shared`.
+
+**4. Mapping**
+
+- **Vision:** the button is the sign: blue and "Shared" while a link is open.
+- **Wayfinding:** from the record's header, and from one list in Settings.
+- **Memory:** "anyone with the link can view".
+- **Language:** "Share", "Copy link", "Replace link", "Stop sharing".
+- **Decision:** what is left out comes first; links run out; risky actions say what happens.
+- **Emotion:** see what they see, and stop in one click.
+
+**Changed on 2026-11-20, the same day:** "show everything that's in the funding document … just share everything that's on the page", and every kind of record is shareable except the space's settings. A shared page now shows all a record holds: the history, next steps, people with their details, linked notes' titles and confidential items. *Decision* carries the weight instead of the allow-list: the panel says "everything in this lead", and when the record holds confidential items a purple line with the lock says how many and that anyone with the link will see them (`.pb-share__warn`). What other records say about the shared one (an organisation's "Everything with this organisation", what a decision decides) is not part of its page.

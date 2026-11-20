@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ProposalState } from "document-models/proposal";
 import { Icon } from "../../components/Icon.js";
 import { ErrorLine } from "../../components/shared/ErrorLine.js";
@@ -18,7 +19,10 @@ export function ProposalHead({
   onOpen,
   onCopy,
   onRevise,
+  actions,
 }: {
+  /** What the header offers before its own buttons: sharing. */
+  actions?: ReactNode;
   s: ProposalState;
   leadName: string | null | undefined;
   organisationId: string | null | undefined;
@@ -64,6 +68,7 @@ export function ProposalHead({
           <span className="pb-tag pb-tag--red">Past its valid until day</span>
         ) : null}
         <span className="pb-toolbar__spacer pb-flex-1" />
+        {actions}
         <button className="pb-btn pb-btn--sm" onClick={onCopy}>
           <Icon name="copy" />
           Copy as a new proposal

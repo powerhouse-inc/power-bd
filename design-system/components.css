@@ -1159,7 +1159,7 @@ select.pb-select--inline { width: auto; flex: 0 1 auto; min-width: 0; max-width:
 .pb-page__head--row { display: flex; align-items: center; gap: var(--pb-s-2-5); }
 /* A long title wraps; the icon, the status and the actions beside it keep their size. */
 .pb-page__head--row > .pb-page__title { min-width: 0; }
-.pb-page__head--row > :not(.pb-page__title) { flex: none; }
+.pb-page__head--row > :not(.pb-page__title):not(.pb-flex-1):not(.pb-toolbar__spacer) { flex: none; }
 /* A card's own heading inside a form card. */
 .pb-card__heading { margin: 0; flex: 1; font-size: var(--pb-fs-md); }
 /* A bulleted list set close to its label. */
@@ -2472,3 +2472,20 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-title-input::placeholder { color: var(--pb-text-tertiary); }
 .pb-title-input:hover { background: var(--pb-bg-hover); }
 .pb-title-input:focus { background: var(--pb-bg-input); box-shadow: inset 0 0 0 1px var(--pb-accent), 0 0 0 3px var(--pb-focus); }
+
+/* ---- Sharing a record by link ------------------------------------------------ */
+/* In the record's header: the tag that says it is shared, the Share button, and the panel that opens under it. */
+.pb-share { position: relative; display: inline-flex; align-items: center; gap: var(--pb-s-2); flex: none; }
+.pb-share__panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--pb-z-popover); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pb-s-2); width: min(400px, calc(100vw - 32px)); padding: var(--pb-s-3-5); font-size: var(--pb-fs-md); font-weight: var(--pb-fw-regular); letter-spacing: 0; line-height: var(--pb-lh-normal); text-align: left; }
+.pb-share__panel p { margin: 0; }
+/* A row's title that opens its record: a link set where a title is, not a centred button. */
+.pb-list__main > button.pb-link { justify-self: start; max-width: 100%; text-align: left; }
+/* While a link is open the button says so: it is the sign that the record is visible outside. */
+.pb-btn--shared, .pb-btn--shared:hover { background: var(--pb-accent-soft); color: var(--pb-accent-text); box-shadow: none; }
+.pb-share__title { font-weight: var(--pb-fw-semibold); }
+/* What a person must know before sharing: the record holds confidential items, and they will be seen. */
+.pb-share__warn { display: flex; gap: var(--pb-s-2); align-items: flex-start; padding: var(--pb-s-2) var(--pb-s-2-5); border-radius: var(--pb-r-md); background: var(--pb-purple-bg); color: var(--pb-purple-text); font-size: var(--pb-fs-sm); }
+.pb-share__warn > .pb-icon { flex: none; margin-top: 2px; }
+.pb-share__made { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pb-s-2); padding: var(--pb-s-2-5); border-radius: var(--pb-r-md); background: var(--pb-bg-subtle); }
+.pb-share__made .pb-input { font-size: var(--pb-fs-xs); }
+@media (max-width: 760px) { .pb-share__panel { position: fixed; top: auto; right: 16px; bottom: 16px; left: 16px; width: auto; } }

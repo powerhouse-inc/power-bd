@@ -1,0 +1,636 @@
+import { utils as proposalUtils } from "document-models/proposal";
+import { describe, expect, it } from "vitest";
+import {
+  answerShared,
+  esc,
+  expiryOf,
+  findShare,
+  fingerprint,
+  isOpen,
+  confidentialCount,
+  isShareable,
+  neededRecords,
+  openShare,
+  renderGonePage,
+  renderSharedPage,
+  sameFingerprint,
+  secretFrom,
+  SHARED_HEADERS,
+  sharedRecord,
+  shareEnd,
+  shareLine,
+  shareLink,
+  shareList,
+  sharesOf,
+  shareWords,
+  type Peer,
+  type ServedDocument,
+  type Share,
+} from "./index.js";
+
+const NOW = "2026-11-20T10:00:00.000Z";
+const MIRA = "0x3333aaaa4444bbbb5555cccc6666dddd7777eeee";
+const SECRET = secretFrom(new Uint8Array(32).fill(7));
+const share = (over: Partial<Share> = {}): Share => ({
+  id: "s1",
+  documentId: "opp",
+  documentType: "powerbd/opportunity",
+  secretHash: "a".repeat(64),
+  createdBy: MIRA,
+  createdAt: "2026-11-19T10:00:00.000Z",
+  expiresAt: "2026-12-19T10:00:00.000Z",
+  revokedBy: null,
+  revokedAt: null,
+  ...over,
+});
+const names = (a: string) => (a === MIRA ? "Mira Lindqvist" : undefined);
+
+describe("a share link", () => {
+  it("is open until it is stopped or runs out", () => {
+    expect(isOpen(share(), NOW)).toBe(true);
+    expect(shareEnd(share(), NOW)).toBe("open");
+    expect(shareEnd(share({ revokedAt: NOW }), NOW)).toBe("stopped");
+    expect(shareEnd(share({ expiresAt: NOW }), NOW)).toBe("ran-out");
+    expect(openShare([share({ revokedAt: NOW }), share({ id: "s2" })], "opp", NOW)?.id).toBe("s2");
+    expect(openShare([share()], "other", NOW)).toBeUndefined();
+    expect(sharesOf(null)).toEqual([]);
+    expect(sharesOf({ shares: null })).toEqual([]);
+  });
+
+  it("lists open links by what runs out first, then ended ones, the latest first", () => {
+    const list = shareList(
+      [
+        share({ id: "late", expiresAt: "2027-01-01T00:00:00.000Z" }),
+        share({ id: "soon" }),
+        share({ id: "old", expiresAt: "2026-10-01T00:00:00.000Z" }),
+        share({ id: "stopped", revokedAt: "2026-11-18T00:00:00.000Z" }),
+      ],
+      NOW,
+    );
+    expect(list.open.map((s) => s.id)).toEqual(["soon", "late"]);
+    expect(list.ended.map((s) => s.id)).toEqual(["stopped", "old"]);
+  });
+
+  it("covers every kind of record except the space's settings", () => {
+    for (const t of ["powerbd/opportunity", "powerbd/lead", "powerbd/contact", "powerbd/proposal", "powerbd/market", "powerbd/decision", "powerbd/investor-list", "powerbd/playbook"])
+      expect(isShareable(t)).toBe(true);
+    for (const t of ["powerbd/settings", "powerhouse/document-drive", "bai/knowledge-note", "toString"]) expect(isShareable(t)).toBe(false);
+  });
+
+  it("makes a secret a web address can carry, and keeps only its fingerprint", async () => {
+    expect(secretFrom(new Uint8Array([251, 255, 254, 62, 63]))).toBe("-__-Pj8");
+    expect(SECRET).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const hash = await fingerprint("abc");
+    expect(hash).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    expect(sameFingerprint(hash, hash)).toBe(true);
+    expect(sameFingerprint(hash, hash.replace("b", "c"))).toBe(false);
+    expect(sameFingerprint(hash, hash.slice(1))).toBe(false);
+    expect(findShare([share({ id: "x", revokedAt: NOW }), share({ id: "y" })], "a".repeat(64), NOW)?.id).toBe("y");
+    expect(findShare([share()], "b".repeat(64), NOW)).toBeUndefined();
+  });
+
+  it("builds the address from the server, the drive and the secret", () => {
+    expect(shareLink("https://bd.example/graphql", "drive 1", "s3cret")).toBe(
+      "https://bd.example/api/@powerhousedao/power-bd/shared/drive%201/s3cret",
+    );
+    expect(expiryOf(NOW, 30)).toBe("2026-12-20T10:00:00.000Z");
+  });
+
+  it("says what sharing shows, warns about confidential items, and says why someone can't", () => {
+    const base = { documentType: "powerbd/opportunity", zone: "Europe/Zurich", byName: names };
+    const fresh = shareWords({ ...base, share: undefined, writable: true, onServer: true });
+    expect(fresh.tag).toBeNull();
+    expect(fresh.button).toBe("Share");
+    expect(fresh.title).toBe("Share this funding opportunity with someone outside the team");
+    expect(fresh.sees).toContain("everything in this funding opportunity");
+    expect(fresh.confidential).toBeNull();
+    expect(shareWords({ ...base, share: undefined, confidential: 1, writable: true, onServer: true }).confidential).toBe(
+      "This funding opportunity holds 1 confidential item. Anyone with the link will see it.",
+    );
+    expect(shareWords({ ...base, documentType: "powerbd/lead", share: undefined, confidential: 2, writable: true, onServer: true }).confidential).toBe(
+      "This lead holds 2 confidential items. Anyone with the link will see them.",
+    );
+    expect(confidentialCount({ confidentialItems: [1, 2] })).toBe(2);
+    expect(confidentialCount({ confidentialItems: null })).toBe(0);
+    expect(confidentialCount(null)).toBe(0);
+    expect(fresh.refusal).toBeNull();
+    const open = shareWords({ ...base, share: share(), writable: true, onServer: true });
+    expect(open.tag).toBe("Shared by link until Sat 19 Dec");
+    expect(open.button).toBe("Shared");
+    expect(open.title).toBe("Shared by link until Sat 19 Dec, by Mira Lindqvist");
+    expect(shareWords({ ...base, share: share({ createdBy: null }), writable: true, onServer: true }).title).toBe("Shared by link until Sat 19 Dec");
+    expect(shareWords({ ...base, share: undefined, writable: false, onServer: true }).refusal).toContain("can't share");
+    expect(shareWords({ ...base, share: undefined, writable: true, onServer: false }).refusal).toContain("kept on a server");
+    expect(shareWords({ ...base, documentType: "powerbd/other", share: undefined, writable: true, onServer: true }).stopNote).toContain("the record");
+  });
+
+  it("says in one line how each link stands", () => {
+    expect(shareLine(share(), NOW, "UTC", names)).toBe("Open until Sat 19 Dec");
+    expect(shareLine(share({ expiresAt: "2026-11-01T00:00:00.000Z" }), NOW, "UTC", names)).toBe("Ran out Sun 1 Nov");
+    expect(shareLine(share({ revokedAt: "2026-11-18T09:00:00.000Z", revokedBy: MIRA }), NOW, "UTC", names)).toBe("Stopped Wed 18 Nov by Mira Lindqvist");
+    expect(shareLine(share({ revokedAt: "2026-11-18T09:00:00.000Z" }), NOW, "UTC", names)).toBe("Stopped Wed 18 Nov");
+  });
+});
+
+/** What a record holds beyond its plain facts: all of it belongs on a shared page. */
+const HELD = {
+  confidential: "HELD-CONFIDENTIAL",
+  history: "HELD-HISTORY",
+  vault: "HELD-VAULT-TITLE",
+  question: "HELD-DECISION-QUESTION",
+  nextStep: "HELD-NEXT-STEP",
+  fit: "HELD-FIT-REASONING",
+};
+const vaultRef = { id: "note-1", title: HELD.vault };
+
+const relationship = {
+  nextSteps: [
+    { id: "n1", text: HELD.nextStep, owner: MIRA, dueDate: "2026-11-27T00:00:00.000Z", doneAt: null },
+    { id: "n2", text: "Ask about demos", owner: null, dueDate: null, doneAt: NOW },
+  ],
+  confidentialItems: [
+    { id: "x", text: HELD.confidential, subjectContactId: "funder", addedBy: MIRA, addedAt: NOW },
+    { id: "y", text: "About nobody", subjectContactId: null, addedBy: "0x9999999999999999999999999999999999999999", addedAt: NOW },
+    { id: "z", text: "About a stranger", subjectContactId: "nobody", addedBy: MIRA, addedAt: NOW },
+  ],
+  interactions: [
+    { id: "i1", kind: "CALL", status: "HELD", outcome: "POSITIVE", summary: HELD.history, at: "2026-11-14T10:20:00.000Z", timeZone: "Europe/Zurich", people: [{ contactId: "funder", personId: "pp" }], teamMembers: [MIRA], notesSource: vaultRef },
+    { id: "i2", kind: "ODD", status: "SCHEDULED", outcome: null, summary: null, at: null, timeZone: null, people: [{ contactId: "nobody", personId: "x" }], teamMembers: [], notesSource: null },
+    { id: "i3", kind: "MEETING", status: "SCHEDULED", outcome: null, summary: "Intro", at: "2026-11-26T16:00:00.000Z", timeZone: null, people: [], teamMembers: [], notesSource: null },
+  ],
+  contactLinks: [
+    { id: "l1", contactId: "funder", personId: "pp", role: "Our contact" },
+    { id: "l2", contactId: "coord", personId: null, role: null },
+  ],
+  references: [
+    { id: "r1", kind: "NOTE", documentId: "note-1", title: HELD.vault },
+    { id: "r2", kind: "ODD", documentId: "note-2", title: "Another note" },
+  ],
+};
+const bare = { nextSteps: [], confidentialItems: [], interactions: [], contactLinks: [], references: [] };
+
+const opportunityState = {
+  name: "Larkspur Commons call <2026>",
+  funderId: "funder",
+  status: "DECIDING",
+  amount: 250000,
+  currency: "EUR",
+  instrument: "GRANT",
+  fundingRate: 80,
+  rolling: true,
+  roundLabel: "Second round",
+  roundOpenedAt: "2026-10-01T00:00:00.000Z",
+  whereToApply: "https://larkspur.example/apply",
+  owner: MIRA,
+  fit: "GOOD",
+  fitReasoning: { id: "n", title: HELD.fit },
+  programme: vaultRef,
+  applyingEntity: { id: "e", title: "Northwind GmbH" },
+  decideBy: "2026-12-11T00:00:00.000Z",
+  expectedOpening: "2027-01-05T00:00:00.000Z",
+  statusReason: "Waiting for the board",
+  blocked: { decisionId: "dec", text: "Blocked until we know." },
+  coordinatorId: "coord",
+  conditions: [
+    { id: "c1", kind: "ELIGIBILITY", text: "A legal entity in the EU", state: "MET", decisionIds: [], factNotes: [vaultRef], source: "https://larkspur.example/rules", checkedAt: NOW },
+    { id: "c2", kind: "NOPE", text: "Budget under 300k", state: "WAITING_ON_DECISION", decisionIds: ["dec", "gone"], factNotes: [], source: "Call guide", checkedAt: NOW },
+    { id: "c3", kind: "OTHER", text: "Open licence", state: "ODD", decisionIds: [], factNotes: [], source: "Call guide", checkedAt: NOW },
+  ],
+  steps: [
+    { id: "st2", kind: "NOPE", label: "Result", at: "2027-02-01T17:00:00.000Z", timeZone: "Europe/Zurich", source: "FAQ", checkedAt: NOW, targeted: false },
+    { id: "st1", kind: "CUT_OFF", label: "Cut-off", at: "2026-12-15T23:59:00.000Z", timeZone: "America/Los_Angeles", source: "Call page", checkedAt: NOW, targeted: true },
+  ],
+  attemptLimit: { max: 2, withdrawnCounts: false, source: "FAQ", checkedAt: NOW },
+  goNoGoDecisions: [
+    { id: "g1", decision: "GO", reason: "Strong fit", decidedBy: MIRA, decidedAt: NOW, attemptsLeft: 2 },
+    { id: "g2", decision: "NO_GO", reason: "Too early", decidedBy: MIRA, decidedAt: NOW, attemptsLeft: null },
+  ],
+  submissions: [
+    { id: "sb1", stepId: "st1", submittedAt: NOW, submittedBy: MIRA, where: "Funder portal", outcome: { result: "PASSED", amount: 1000, currency: "EUR", text: "Invited", receivedAt: NOW } },
+    { id: "sb2", stepId: null, submittedAt: NOW, submittedBy: MIRA, where: null, outcome: null },
+    { id: "sb3", stepId: "st2", submittedAt: NOW, submittedBy: MIRA, where: null, outcome: { result: "ODD", amount: null, currency: null, text: null, receivedAt: NOW } },
+  ],
+  partners: [
+    { id: "p1", organisationId: "partner", role: "Pilot user", country: "Switzerland", status: "COMMITTED", leadId: null },
+    { id: "p2", organisationId: "unknown-org", role: null, country: null, status: "ODD", leadId: null },
+  ],
+  ...relationship,
+};
+const contactState = (name: string | null) => ({
+  name,
+  kind: "OTHER",
+  status: "ACTIVE",
+  website: "https://larkspur.example",
+  email: "office@larkspur.example",
+  phone: "+41 00 000 00 00",
+  registrationNumber: "CHE-000",
+  vatId: "VAT-000",
+  tags: ["funder", "eu"],
+  notes: "Answers within a day.",
+  address: { street: "Quay 1", postalCode: "8000", city: "Zurich", country: "Switzerland" },
+  people: [
+    { id: "pp", name: "Nia Okoro", role: "Programme lead", email: "nia@larkspur.example", phone: "+41 11" },
+    { id: "pq", name: "Sam Reed", role: null, email: null, phone: null },
+  ],
+});
+const contact = (name: string | null): Peer => ({ documentType: "powerbd/contact", state: contactState(name) });
+const lookups = {
+  records: new Map<string, Peer>([
+    ["funder", contact("Larkspur Commons")],
+    ["coord", contact("Pellow Labs AG")],
+    ["partner", contact("Corvane Fund")],
+    ["blank", contact(" ")],
+    ["lead", { documentType: "powerbd/lead", state: { name: "Pellow pilot", organisationId: "coord" } }],
+    ["dec", { documentType: "powerbd/decision", state: { question: HELD.question } }],
+    ["gone", { documentType: "powerbd/decision", state: { question: " " } }],
+  ]),
+  team: [{ address: MIRA.toUpperCase().replace("0X", "0x"), name: "Mira Lindqvist" }],
+  zone: "Europe/Zurich",
+};
+const text = (record: ReturnType<typeof sharedRecord>) => JSON.stringify(record);
+const page = (record: ReturnType<typeof sharedRecord>) =>
+  renderSharedPage({ record: record!, space: "Team", updatedAt: NOW, expiresAt: "2026-12-19T10:00:00.000Z", zone: "UTC" });
+const expectAll = (record: ReturnType<typeof sharedRecord>, shown: string[]) => {
+  const all = text(record);
+  for (const part of shown) expect(all, part).toContain(part);
+};
+
+describe("the page of a record", () => {
+  it("shows everything a funding opportunity holds, confidential items and history included", () => {
+    const record = sharedRecord("powerbd/opportunity", opportunityState, lookups)!;
+    expect(record.kind).toBe("Funding opportunity");
+    expect(record.status).toBe("Deciding");
+    expectAll(record, [
+      ...Object.values(HELD),
+      "Larkspur Commons", "Second round", "1 Oct 2026", "€250,000.00", "80%", "Rolling", "Mira Lindqvist", "11 Dec 2026", "5 Jan 2027", "Waiting for the board",
+      "Blocked until we know. Waits on: HELD-DECISION-QUESTION", "Northwind GmbH",
+      "Go · Strong fit · decided by Mira Lindqvist on 20 Nov 2026 · 2 attempts left then", "No-go · Too early",
+      "1 of 3 conditions met", "HELD-DECISION-QUESTION; A company decision", "Cut-off (Cut-off). We aim for this.", "Result (Other)", "Same time",
+      "At most 2 applications", "Does not count", "Passed · €1,000.00 · Invited · received 20 Nov 2026", "No result yet", "Funder portal",
+      "Pellow Labs AG", "Coordinator", "Corvane Fund", "An organisation",
+      "HELD-NEXT-STEP · Mira Lindqvist · by 27 Nov 2026", "Ask about demos · done 20 Nov 2026",
+      "14 Nov 2026, 11:20 Europe/Zurich", "Call, Held, Went well", "Nia Okoro (Larkspur Commons); Mira Lindqvist", "HELD-HISTORY Notes: HELD-VAULT-TITLE", "No time set", "26 Nov 2026, 17:00 Europe/Zurich",
+      "Nia Okoro (Larkspur Commons)", "Our contact", "HELD-VAULT-TITLE (Note)", "Another note (Other)",
+      "HELD-CONFIDENTIAL · about Larkspur Commons · added by Mira Lindqvist on 20 Nov 2026", "About nobody · added by 0x9999…9999", "about an organisation",
+    ]);
+    const all = text(record);
+    expect(all.indexOf("Cut-off (")).toBeLessThan(all.indexOf("Result ("));
+    expect(all.indexOf("26 Nov 2026, 17:00")).toBeLessThan(all.indexOf("14 Nov 2026, 11:20"));
+    const html = page(record);
+    expect(html).toContain("Larkspur Commons call &lt;2026&gt;");
+    expect(html).toContain('<a href="https://larkspur.example/rules" rel="noreferrer noopener">larkspur.example/rules</a>');
+  });
+
+  it("copes with a funding opportunity that has almost nothing", () => {
+    const record = sharedRecord(
+      "powerbd/opportunity",
+      { ...opportunityState, ...bare, name: " ", funderId: null, amount: null, instrument: null, fundingRate: null, rolling: false, roundLabel: null, roundOpenedAt: null, whereToApply: null, owner: null, fit: null, fitReasoning: null, programme: null, decideBy: null, expectedOpening: null, statusReason: null, blocked: { decisionId: null, text: null }, applyingEntity: null, coordinatorId: null, conditions: [], steps: [], attemptLimit: { max: 1, withdrawnCounts: true, source: "FAQ", checkedAt: NOW }, goNoGoDecisions: [], submissions: [], partners: [], status: "ODD" },
+      { ...lookups, records: new Map<string, Peer>([["funder", { documentType: "powerbd/lead", state: {} }]]) },
+    )!;
+    expect(record.title).toBe("Untitled funding opportunity");
+    expect(record.status).toBeNull();
+    expectAll(record, ['"At most 1 application"', "Counts as an attempt", '"Blocked","value":"Yes"']);
+    for (const absent of ["Consortium", "History", "Confidential", "Next steps", "Linked notes", "Go or no-go", "Submissions"]) expect(text(record)).not.toContain(absent);
+    const onlyEntity = sharedRecord("powerbd/opportunity", { ...opportunityState, ...bare, attemptLimit: null, blocked: null, conditions: [] }, lookups)!;
+    expectAll(onlyEntity, ["Attempts", "Northwind GmbH"]);
+    expect(text(onlyEntity)).not.toContain("Limit");
+    expect(text(sharedRecord("powerbd/opportunity", { ...opportunityState, ...bare, attemptLimit: null, applyingEntity: null }, lookups))).not.toContain("Attempts");
+  });
+
+  const leadState = {
+    name: "Pellow Labs: reporting pilot",
+    kind: "SALES",
+    status: "MEETING_SET",
+    statusReason: null,
+    organisationId: "coord",
+    owner: MIRA,
+    source: "REFERRAL",
+    sourceDetail: "Through a board member",
+    expectedCloseDate: "2027-01-31T00:00:00.000Z",
+    closedAt: "2026-11-01T10:00:00.000Z",
+    parkedFrom: null,
+    angles: [
+      { id: "a1", summary: "They report by hand", fit: "BEST", positioningId: null },
+      { id: "a2", summary: "Unclear budget", fit: "ODD", positioningId: null },
+    ],
+    messages: [
+      { id: "m1", subject: "A short follow-up", body: "Dear Nia, as promised.", channel: "EMAIL", status: "SENT", recipient: { contactId: "funder", personId: "pp" }, angleId: null, draftedBy: MIRA, draftedAt: NOW, approvedBy: MIRA, approvedAt: NOW, sentBy: MIRA, sentAt: NOW },
+      { id: "m2", subject: " ", body: "Hello on LinkedIn.", channel: "LINKEDIN", status: "DRAFT", recipient: null, angleId: null, draftedBy: MIRA, draftedAt: NOW, approvedBy: null, approvedAt: null, sentBy: null, sentAt: null },
+      { id: "m3", subject: null, body: "By post.", channel: "OTHER", status: "ODD", recipient: { contactId: "coord", personId: null }, angleId: null, draftedBy: MIRA, draftedAt: NOW, approvedBy: null, approvedAt: NOW, sentBy: null, sentAt: NOW },
+    ],
+    ...relationship,
+  };
+
+  it("shows everything a lead holds: angles, outreach, history and confidential items", () => {
+    const record = sharedRecord("powerbd/lead", leadState, lookups)!;
+    expect(record.kind).toBe("Lead");
+    expect(record.status).toBe("Meeting set");
+    expectAll(record, [
+      "Sales", "Pellow Labs AG", "Referral: Through a board member", "31 Jan 2027", "1 Nov 2026",
+      "They report by hand (Best)", "Unclear budget (Not judged)",
+      "A short follow-up", "To Nia Okoro (Larkspur Commons) · Email · Sent", "Dear Nia, as promised.",
+      "Drafted by Mira Lindqvist on 20 Nov 2026, approved by Mira Lindqvist on 20 Nov 2026, sent by Mira Lindqvist on 20 Nov 2026.",
+      "Message to Nobody yet", "To Nobody yet · LinkedIn · Draft", "Message to Pellow Labs AG", "· Other · ODD", "approved by someone", "sent by someone",
+      HELD.confidential, HELD.history, HELD.nextStep, HELD.vault,
+    ]);
+    const empty = sharedRecord("powerbd/lead", { ...leadState, ...bare, name: null, kind: null, organisationId: null, owner: null, source: null, sourceDetail: null, expectedCloseDate: null, closedAt: null, angles: [], messages: [], status: "ODD" }, lookups)!;
+    expect(empty.title).toBe("Untitled lead");
+    expect(empty.blocks).toEqual([{ kind: "fields", rows: [] }]);
+  });
+
+  it("shows an organisation with its contact details, tags, notes and people", () => {
+    const record = sharedRecord("powerbd/contact", contactState("Larkspur Commons"), lookups)!;
+    expect(record.kind).toBe("Organisation");
+    expect(record.status).toBeNull();
+    expectAll(record, ["https://larkspur.example", "office@larkspur.example", "+41 00 000 00 00", "Quay 1, 8000 Zurich", "CHE-000", "VAT-000", "funder, eu", "Answers within a day.", "Nia Okoro", "Programme lead", "nia@larkspur.example", "+41 11", "Sam Reed"]);
+    const archived = sharedRecord("powerbd/contact", { ...contactState(null), status: "ARCHIVED", people: [], tags: [], address: { street: null, postalCode: null, city: "Bern", country: null } }, lookups)!;
+    expect(archived.title).toBe("Untitled organisation");
+    expect(archived.status).toBe("Archived");
+    expectAll(archived, ['"Address","value":"Bern"']);
+    expect(text(archived)).not.toContain("People");
+  });
+
+  const marketState = {
+    name: "Finance operations, EU",
+    geography: "EU",
+    description: "Finance teams that report to funders",
+    currency: null,
+    horizonYears: 3,
+    sizeStatus: "DRAFT",
+    sizeApprovedAt: null,
+    sizeApprovedBy: null,
+    axes: { x: { label: "Price", low: "Low", high: "High" }, y: { label: "Openness", low: "Closed", high: "Open" } },
+    us: { x: 30.4, y: 90, note: "We are the open one", positioningId: null },
+    players: [
+      { id: "pl1", organisationId: "partner", x: 70, y: 20, note: "Closed and pricey", evidence: [vaultRef] },
+      { id: "pl2", organisationId: "nobody", x: 10, y: 10, note: null, evidence: [] },
+    ],
+    segments: [
+      { id: "g1", name: "Mid-size funds", accounts: 1200, accountsSource: { title: HELD.vault, documentId: "note-1", url: null }, annualValue: 9000, annualValueSource: { title: "Eurostat", documentId: null, url: "https://stats.example/funds" }, serviceable: true, targetAccounts: 40, description: "Funds with a back office", organisationIds: ["partner", "nobody"] },
+      { id: "g2", name: "Small funds", accounts: null, accountsSource: null, annualValue: null, annualValueSource: { title: "https://stats.example/small", documentId: null, url: "https://stats.example/small" }, serviceable: false, targetAccounts: null, description: null, organisationIds: [] },
+    ],
+    publishedFigures: [
+      { id: "f1", label: "EU fund admin spend", amount: 1200000000, currency: "EUR", year: 2025, source: { title: "A printed report", documentId: null, url: null } },
+      { id: "f2", label: "Another", amount: 5, currency: "EUR", year: null, source: { title: "", documentId: null, url: "https://stats.example/r" } },
+    ],
+  };
+
+  it("shows a market's figures with their sources, and why each organisation is placed where it is", () => {
+    const record = sharedRecord("powerbd/market", marketState, lookups)!;
+    expect(record.status).toBe("Draft figures");
+    expectAll(record, [
+      "Finance teams that report to funders", "A draft: not yet approved", "Obtainable in 3 years (SOM)",
+      "Mid-size funds. Funds with a back office. Named: Corvane Fund, An organisation", HELD.vault, "Eurostat: https://stats.example/funds", '"https://stats.example/small"', "Not yet",
+      "EU fund admin spend", "A printed report", '"https://stats.example/r"', "Across: Price, from Low to High", "We are the open one", "30 of 100", "Corvane Fund", "Closed and pricey Evidence: HELD-VAULT-TITLE",
+    ]);
+    const approved = sharedRecord("powerbd/market", { ...marketState, name: null, sizeStatus: "APPROVED", sizeApprovedAt: NOW, sizeApprovedBy: MIRA, currency: "CHF", segments: [], publishedFigures: [], axes: null }, lookups)!;
+    expect(approved.title).toBe("Untitled market");
+    expectAll(approved, ["Approved by the team", "20 Nov 2026 by Mira Lindqvist"]);
+    expect(text(approved)).not.toContain("Segments");
+    expectAll(sharedRecord("powerbd/market", { ...marketState, sizeStatus: "APPROVED", sizeApprovedAt: NOW }, lookups), ['"Approved","value":"20 Nov 2026"']);
+    expect(text(sharedRecord("powerbd/market", { ...marketState, us: null, players: [] }, lookups))).not.toContain("Across:");
+    const noUs = text(sharedRecord("powerbd/market", { ...marketState, us: null }, lookups));
+    expect(noUs).not.toContain('"Us"');
+    expect(text(sharedRecord("powerbd/market", { ...marketState, us: { x: 1, y: 2, note: null, positioningId: null }, players: [] }, lookups))).toContain('"Us","1 of 100","2 of 100",""');
+  });
+
+  it("shows a decision with its context, answer and linked notes", () => {
+    const base = { question: "Do we apply through the Swiss company?", context: "Only one entity has two years of accounts.", owner: MIRA, decideBy: "2026-12-04T00:00:00.000Z", status: "OPEN", answer: null, answeredAt: null, answeredBy: null, reason: null, references: [{ id: "r", kind: "RESEARCH", documentId: "n", title: HELD.vault }] };
+    const open = sharedRecord("powerbd/decision", base, lookups)!;
+    expect(open.status).toBe("Open");
+    expectAll(open, ["4 Dec 2026", "HELD-VAULT-TITLE (Research)", "Only one entity"]);
+    const answered = sharedRecord("powerbd/decision", { ...base, status: "ANSWERED", answer: "Yes, the Swiss one.", answeredAt: NOW, answeredBy: MIRA }, lookups)!;
+    expectAll(answered, ["Answered by Mira Lindqvist on 20 Nov 2026."]);
+    expectAll(sharedRecord("powerbd/decision", { ...base, status: "ANSWERED", answer: "Yes.", answeredAt: NOW, answeredBy: null }, lookups), ["Answered on"]);
+    expect(text(sharedRecord("powerbd/decision", { ...base, status: "ANSWERED", answer: "Yes.", answeredAt: null }, lookups))).not.toContain("Answered ");
+    expectAll(sharedRecord("powerbd/decision", { ...base, status: "WITHDRAWN", reason: "No longer needed" }, lookups), ["Withdrawn: No longer needed"]);
+    const empty = sharedRecord("powerbd/decision", { ...base, question: null, context: " ", status: "WITHDRAWN", owner: null, decideBy: null, references: [] }, lookups)!;
+    expect(empty.title).toBe("Untitled decision");
+    expectAll(empty, ["Withdrawn."]);
+    expect(text(empty)).not.toContain("Linked notes");
+  });
+
+  it("shows the whole investor list, excluded investors and their reasons too", () => {
+    const record = sharedRecord(
+      "powerbd/investor-list",
+      {
+        rows: [
+          { id: "r1", name: "Ambrel Partners", website: "https://ambrel.example", sourceList: "Impact investors 2026", state: "SHORTLISTED", exclusionReason: null, thesisNote: vaultRef, comparables: [{ id: "c", title: "A comparable round" }], leadId: null, organisationId: null },
+          { id: "r2", name: "Quintal Trust", website: null, sourceList: null, state: "EXCLUDED", exclusionReason: "Invests in hardware only", thesisNote: null, comparables: [], leadId: null, organisationId: null },
+          { id: "r3", name: "Odd one", website: null, sourceList: null, state: "ODD", exclusionReason: null, thesisNote: null, comparables: [], leadId: null, organisationId: null },
+        ],
+      },
+      lookups,
+    )!;
+    expect(record.kind).toBe("Investor list");
+    expectAll(record, ["Ambrel Partners", "https://ambrel.example", "Impact investors 2026", "Shortlisted", "HELD-VAULT-TITLE; A comparable round", "Excluded: Invests in hardware only", '"ODD"']);
+    expectAll(sharedRecord("powerbd/investor-list", { rows: [] }, lookups), ["No investors on the list yet."]);
+  });
+
+  it("shows the whole playbook: drafts, proof cases not to be named, and what is never claimed", () => {
+    const record = sharedRecord(
+      "powerbd/playbook",
+      {
+        positioning: [
+          { id: "p1", title: "For funders", text: "We cut reporting time.", status: "APPROVED", approvedAt: NOW, approvedBy: MIRA, proofCaseIds: ["c1", "missing"], comparables: [vaultRef] },
+          { id: "p2", title: "For investors", text: "A draft line.", status: "DRAFT", approvedAt: null, approvedBy: null, proofCaseIds: [], comparables: [] },
+          { id: "p3", title: "Old", text: "Old line.", status: "ODD", approvedAt: NOW, approvedBy: null, proofCaseIds: [], comparables: [] },
+        ],
+        proofCases: [
+          { id: "c1", title: "Pilot with a grid operator", summary: "Two years, half the time.", mayBeNamedPublicly: true, evidence: [vaultRef], comparables: [{ id: "x", title: "A similar pilot" }] },
+          { id: "c2", title: "A quiet pilot", summary: null, mayBeNamedPublicly: false, evidence: [], comparables: [] },
+        ],
+        neverClaims: [
+          { id: "n1", claim: "We are certified", reason: "We are not, yet.", phrases: ["ISO certified", "fully audited"] },
+          { id: "n2", claim: "We are the only one", reason: null, phrases: [] },
+        ],
+      },
+      lookups,
+    )!;
+    expect(record.kind).toBe("Playbook");
+    expectAll(record, [
+      "For funders (Approved)", "We cut reporting time.", "Approved by Mira Lindqvist on 20 Nov 2026.", "Backed by: Pilot with a grid operator; a proof case", "Comparables: HELD-VAULT-TITLE",
+      "For investors (Draft)", "A draft line.", "Old (ODD)", "Approved on 20 Nov 2026.",
+      "Pilot with a grid operator", "May be named publicly.", "Two years, half the time.", "Evidence: HELD-VAULT-TITLE", "Comparables: A similar pilot", "A quiet pilot", "Not to be named publicly.",
+      "We are certified", "We are not, yet.", 'ISO certified', "We are the only one",
+    ]);
+    expectAll(sharedRecord("powerbd/playbook", { positioning: [], proofCases: [], neverClaims: [] }, lookups), ["The playbook is empty."]);
+  });
+
+  const proposalState = {
+    ...proposalUtils.createDocument().state.global,
+    title: "Grant reporting pilot",
+    code: "PB-2026-014",
+    status: "DRAFT",
+    currency: "EUR",
+    leadId: "lead",
+    recipient: { contactId: "coord", personId: "pp" },
+    contractingEntity: { id: "n", title: "Brisa Labs GmbH" },
+    validUntil: "2026-12-31T00:00:00.000Z",
+    bindingOnSignature: true,
+    processesPersonalData: true,
+    sections: [{ id: "sec1", kind: "PROSE", title: "Why now", body: "We **cut** reporting time. See [the study](https://study.example/x) and [bad](javascript:alert(1)).\n\n- one\n- two" }],
+    references: [{ id: "r", kind: "NOTE", documentId: "n", title: HELD.vault }],
+  };
+
+  it("shows a proposal: its details, the client's document and its linked notes", () => {
+    const record = sharedRecord("powerbd/proposal", proposalState, lookups)!;
+    expect(record.title).toBe("Grant reporting pilot");
+    expect(record.status).toBe("Draft");
+    const html = page(record);
+    for (const shown of ["31 Dec 2026", "Signing makes it binding", "Is processed", "Pellow Labs AG, attention Nia Okoro", "Brisa Labs GmbH", "Why now", "<strong>cut</strong>", 'href="https://study.example/x"', "<li>one</li>", "HELD-VAULT-TITLE (Note)"]) expect(html, shown).toContain(shown);
+    expect(html).not.toContain("javascript:");
+    const sent = sharedRecord("powerbd/proposal", { ...proposalState, title: " ", code: null, leadId: null, recipient: null, contractingEntity: null, validUntil: null, bindingOnSignature: false, processesPersonalData: false, references: [], approvedAt: NOW, approvedBy: MIRA, sentAt: NOW, sentBy: MIRA, answeredAt: NOW, reason: "They chose another offer", sentCopy: { name: "offer.pdf", ref: "f", type: "application/pdf" }, signedCopy: { name: "signed.pdf", ref: "g", type: "application/pdf" } }, lookups)!;
+    expect(sent.title).toBe("Proposal");
+    expectAll(sent, ["the client, attention the recipient", "Signing does not make it binding", "Is not processed", '"Approved","value":"20 Nov 2026 by Mira Lindqvist"', '"Sent","value":"20 Nov 2026 by Mira Lindqvist"', '"Answered","value":"20 Nov 2026"', "They chose another offer", "offer.pdf", "signed.pdf"]);
+    expectAll(sharedRecord("powerbd/proposal", { ...proposalState, approvedAt: NOW, approvedBy: null, sentAt: NOW, sentBy: null }, lookups), ['"Approved","value":"20 Nov 2026"', '"Sent","value":"20 Nov 2026"']);
+    const byOrg = sharedRecord("powerbd/proposal", { ...proposalState, code: "PB-9", title: null, recipient: { contactId: "partner", personId: null } }, { ...lookups, records: new Map<string, Peer>([...lookups.records, ["lead", { documentType: "powerbd/lead", state: { name: "Pellow pilot", organisationId: null } }]]) })!;
+    expect(byOrg.title).toBe("PB-9");
+    expectAll(byOrg, ["Pellow pilot, attention Corvane Fund"]);
+    expectAll(sharedRecord("powerbd/proposal", { ...proposalState, recipient: { contactId: "blank", personId: null } }, lookups), ["attention the recipient"]);
+  });
+
+  it("asks only for the records a page names, and never shares the settings", () => {
+    expect(neededRecords("powerbd/opportunity", opportunityState)).toEqual(["funder", "coord", "dec", "partner", "unknown-org", "gone", "nobody"]);
+    expect(neededRecords("powerbd/opportunity", { ...opportunityState, blocked: null })).toContain("dec");
+    expect(neededRecords("powerbd/lead", leadState)).toEqual(["coord", "funder", "nobody"]);
+    expect(neededRecords("powerbd/proposal", proposalState)).toEqual(["lead", "coord"]);
+    expect(neededRecords("powerbd/proposal", { ...proposalState, recipient: null }, lookups.records)).toEqual(["lead", "coord"]);
+    expect(neededRecords("powerbd/proposal", { ...proposalState, leadId: null, recipient: null })).toEqual([]);
+    expect(neededRecords("powerbd/market", marketState)).toEqual(["partner", "nobody"]);
+    for (const kind of ["powerbd/decision", "powerbd/contact", "powerbd/investor-list", "powerbd/playbook"]) expect(neededRecords(kind, {})).toEqual([]);
+    expect(sharedRecord("powerbd/settings", {}, lookups)).toBeNull();
+  });
+});
+
+describe("the page", () => {
+  it("escapes what people wrote and renders every kind of block", () => {
+    expect(esc(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
+    const html = renderSharedPage({
+      record: {
+        kind: "Proposal",
+        title: "<script>alert(1)</script>",
+        status: null,
+        blocks: [
+          { kind: "title", text: "Inner <title>" },
+          { kind: "fields", rows: [] },
+          { kind: "fields", rows: [{ label: "Signed", value: null }] },
+          { kind: "contents", items: [{ id: 'a"b', title: "First" }] },
+          { kind: "heading", level: 3, text: "Sub", id: "a1" },
+          { kind: "heading", level: 4, text: "No id" },
+          { kind: "prose", source: "", parts: [{ kind: "heading", level: 3, spans: [{ text: "H" }] }, { kind: "list", ordered: true, items: [[{ text: "x", em: true, code: true }]] }] },
+          { kind: "ticks", items: [[{ text: "Choose", href: "ftp://nope" }]] },
+          { kind: "table", header: ["A", "B"], numeric: [1], rows: [{ cells: ["x", "1"], role: "total" }] },
+          { kind: "table", header: ["When"], numeric: [], codes: [0], rows: [{ cells: ["19 Nov"] }] },
+          { kind: "figure", caption: "", ref: "f" as never, type: "image/png" },
+          { kind: "figure", caption: "Diagram", ref: "f" as never, type: "image/png" },
+        ],
+      },
+      space: "Team <A>",
+      updatedAt: null,
+      expiresAt: "2026-12-19T10:00:00.000Z",
+      zone: "UTC",
+    });
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    for (const part of ["Team &lt;A&gt;", "<h2>Inner &lt;title&gt;</h2>", "<dd>&nbsp;</dd>", 'href="#s-a&quot;b"', '<h3 id="s-a1">Sub</h3>', "<h4>No id</h4>", "<ol><li><em><code>x</code></em></li></ol>", '<ul class="ticks"><li>Choose</li></ul>', '<tr class="total"><td>x</td><td class="num">1</td></tr>', '<th class="code">When</th>', '<td class="code">19 Nov</td>', "Picture: untitled.", "Picture: Diagram.", "The link works until 19 Dec 2026."]) expect(html).toContain(part);
+    expect(html).not.toContain("Last changed");
+    expect(html).not.toContain("ftp://");
+    expect(renderGonePage()).toContain("This link no longer works");
+    expect(SHARED_HEADERS["Cache-Control"]).toBe("no-store");
+  });
+});
+
+describe("answering a link", () => {
+  const settingsState = (shares: Share[]) => ({ teamMembers: [{ id: "m", address: MIRA, name: "Mira Lindqvist", active: true }], timeZone: "Europe/Zurich", shares });
+  const world = async (over: { shares?: (hash: string) => Share[]; nodes?: unknown[]; docs?: Record<string, ServedDocument | null> } = {}) => {
+    const hash = await fingerprint(SECRET);
+    const docs: Record<string, ServedDocument | null> = {
+      drive: {
+        header: { id: "drive", documentType: "powerhouse/document-drive" },
+        state: {
+          global: {
+            name: "Northwind BD",
+            nodes: over.nodes ?? [
+              { id: "folder", kind: "folder" },
+              { id: "settings", kind: "file", documentType: "powerbd/settings" },
+              { id: "opp", kind: "file", documentType: "powerbd/opportunity" },
+              { id: "funder", kind: "file", documentType: "powerbd/contact" },
+              { id: "coord", kind: "file", documentType: "powerbd/contact" },
+              { id: "lead", kind: "file", documentType: "powerbd/lead" },
+            ],
+          },
+        },
+      },
+      settings: { header: { id: "settings", documentType: "powerbd/settings" }, state: { global: settingsState((over.shares ?? ((h) => [share({ secretHash: h })]))(hash)) } },
+      opp: { header: { id: "opp", documentType: "powerbd/opportunity", lastModifiedAtUtcIso: NOW }, state: { global: opportunityState } },
+      funder: { header: { id: "funder", documentType: "powerbd/contact" }, state: { global: contactState("Larkspur Commons") } },
+      coord: { header: { id: "coord", documentType: "powerbd/contact" }, state: { global: contactState("Pellow Labs AG") } },
+      // In another drive: the route must never read a name from it.
+      partner: { header: { id: "partner", documentType: "powerbd/contact" }, state: { global: contactState("OTHER-DRIVE-ORG") } },
+      dec: { header: { id: "dec", documentType: "powerbd/decision" }, state: { global: { question: "OTHER-DRIVE-QUESTION" } } },
+      ...over.docs,
+    };
+    const asked: string[] = [];
+    return {
+      asked,
+      deps: {
+        get: async (id: string) => {
+          asked.push(id);
+          if (id === "boom") throw new Error("down");
+          return docs[id];
+        },
+      },
+    };
+  };
+  const gone = { status: 404, html: renderGonePage() };
+
+  it("opens the record for the right link, with names from its own drive only", async () => {
+    const w = await world();
+    const answer = await answerShared(w.deps, "drive", SECRET, NOW);
+    expect(answer.status).toBe(200);
+    for (const shown of ["Northwind BD", "Larkspur Commons", "Pellow Labs AG", "Last changed 20 Nov 2026, 11:00 (Europe/Zurich)", "The link works until 19 Dec 2026"]) expect(answer.html).toContain(shown);
+    expect(answer.html).not.toContain("OTHER-DRIVE-ORG");
+    expect(answer.html).not.toContain("OTHER-DRIVE-QUESTION");
+    expect(w.asked).not.toContain("partner");
+    expect(w.asked).not.toContain("dec");
+    for (const held of [HELD.confidential, HELD.history, HELD.nextStep]) expect(answer.html).toContain(held);
+  });
+
+  it("gives the same page for every link that must not open", async () => {
+    const cases: [string, Parameters<typeof world>[0], string?, string?][] = [
+      ["a wrong secret", {}, "drive", secretFrom(new Uint8Array(32).fill(9))],
+      ["a secret that is no secret", {}, "drive", "short"],
+      ["a stopped link", { shares: (h) => [share({ secretHash: h, revokedAt: "2026-11-19T12:00:00.000Z" })] }],
+      ["a link that ran out", { shares: (h) => [share({ secretHash: h, expiresAt: NOW })] }],
+      ["a record in another drive", { shares: (h) => [share({ secretHash: h, documentId: "partner", documentType: "powerbd/contact" })] }],
+      ["the settings themselves", { shares: (h) => [share({ secretHash: h, documentId: "settings", documentType: "powerbd/settings" })] }],
+      ["a record whose kind is not the one shared", { shares: (h) => [share({ secretHash: h, documentType: "powerbd/market" })] }],
+      ["a record that is gone", { docs: { opp: null } }],
+      ["a drive without settings", { nodes: [{ id: "opp", kind: "file", documentType: "powerbd/opportunity" }] }],
+      ["settings that can't be read", { nodes: [{ id: "boom", kind: "file", documentType: "powerbd/settings" }] }],
+      ["settings that are something else", { docs: { settings: { header: { id: "settings", documentType: "powerbd/lead" }, state: {} } } }],
+      ["a drive that is not a drive", {}, "opp"],
+      ["a drive that does not exist", {}, "nowhere"],
+    ];
+    for (const [what, over, drive = "drive", secret = SECRET] of cases) {
+      const w = await world(over);
+      expect(await answerShared(w.deps, drive, secret, NOW), what).toEqual(gone);
+    }
+  });
+
+  it("copes with a drive and settings that hold next to nothing", async () => {
+    const hash = await fingerprint(SECRET);
+    const w = await world({
+      docs: {
+        drive: { header: { id: "drive", documentType: "powerhouse/document-drive" }, state: { global: { name: " ", nodes: [{ id: "settings", kind: "file", documentType: "powerbd/settings" }, { id: "dec", kind: "file", documentType: "powerbd/decision" }] } } },
+        settings: { header: { id: "settings", documentType: "powerbd/settings" }, state: { global: { shares: [share({ secretHash: hash, documentId: "dec", documentType: "powerbd/decision" })] } } },
+        dec: { header: { id: "dec", documentType: "powerbd/decision" }, state: { global: { question: "Go?", status: "OPEN", references: [] } } },
+      },
+    });
+    const answer = await answerShared(w.deps, "drive", SECRET, NOW);
+    expect(answer.status).toBe(200);
+    expect(answer.html).toContain("a Power BD space");
+    expect((await answerShared((await world({ docs: { drive: { header: { id: "drive", documentType: "powerhouse/document-drive" }, state: {} } } })).deps, "drive", SECRET, NOW)).status).toBe(404);
+  });
+});

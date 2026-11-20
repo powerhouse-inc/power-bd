@@ -2,7 +2,9 @@ import type { Reducer, StateReducer } from "document-model";
 import { createReducer, isDocumentAction } from "document-model";
 import type { BdSettingsPHState } from "document-models/bd-settings/v1";
 import type {
+  CreateShareAction,
   RemoveTargetAction,
+  RevokeShareAction,
   SetDueWindowAction,
   SetRetentionAction,
   SetTargetAction,
@@ -21,9 +23,11 @@ import { bdSettingsTeamOperations } from "../src/reducers/team.js";
 
 import {
   AddTeamMemberInputSchema,
+  CreateShareInputSchema,
   DeactivateTeamMemberInputSchema,
   ReactivateTeamMemberInputSchema,
   RemoveTargetInputSchema,
+  RevokeShareInputSchema,
   SetDueWindowInputSchema,
   SetRetentionInputSchema,
   SetTargetInputSchema,
@@ -166,6 +170,30 @@ const stateReducer: StateReducer<BdSettingsPHState> = (
       bdSettingsPreferencesOperations.removeTargetOperation(
         state.global,
         action as RemoveTargetAction,
+        dispatch,
+      );
+
+      break;
+    }
+
+    case "CREATE_SHARE": {
+      memoizedSchema(CreateShareInputSchema).parse(action.input);
+
+      bdSettingsPreferencesOperations.createShareOperation(
+        state.global,
+        action as CreateShareAction,
+        dispatch,
+      );
+
+      break;
+    }
+
+    case "REVOKE_SHARE": {
+      memoizedSchema(RevokeShareInputSchema).parse(action.input);
+
+      bdSettingsPreferencesOperations.revokeShareOperation(
+        state.global,
+        action as RevokeShareAction,
         dispatch,
       );
 

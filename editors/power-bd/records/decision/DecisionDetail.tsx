@@ -1,4 +1,5 @@
 import { useToday } from "../../components/shared/useToday.js";
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 import { PeopleMark } from "../../components/shared/PeopleMark.js";
 import { ErrorLine } from "../../components/shared/ErrorLine.js";
 import { useUser, type DocumentDispatch } from "@powerhousedao/reactor-browser";
@@ -114,6 +115,7 @@ export function DecisionDetail({
         <span className={`pb-tag pb-tag--${status?.tone}`}>
           {status?.label}
         </span>
+        <ShareRecord document={document} />
       </div>
       <ErrorLine message={details.error} />
 

@@ -1,4 +1,5 @@
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
+import { ShareRecord } from "../../components/shared/ShareRecord.js";
 import { actions, type MarketAction, type MarketDocument } from "document-models/market";
 import { useRef, useState } from "react";
 import { Icon } from "../../components/Icon.js";
@@ -54,12 +55,12 @@ export function MarketDetail({
   return (
     <div className="pb-peek-host" ref={host}>
       <div className="pb-page pb-page--wide">
-        <div className="pb-page__head">
+        <div className="pb-page__head pb-page__head--row">
           <span className="pb-page__icon pb-page__icon--blue">
             <Icon name="compass" />
           </span>
           <input
-            className="pb-input pb-page__title"
+            className="pb-page__title pb-title-input"
             aria-label="Market"
             placeholder="Which market?"
             defaultValue={name}
@@ -69,6 +70,7 @@ export function MarketDetail({
               if (v && v !== name) setDetails({ name: v }, v);
             }}
           />
+          <ShareRecord document={document} />
         </div>
         <ErrorLine message={details.error} />
         <div className="pb-props">
