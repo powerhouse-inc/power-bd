@@ -19,15 +19,25 @@ export function ProofCasesSection({
   const [summary, setSummary] = useState("");
   const [named, setNamed] = useState(false);
   const errRun = useRun();
+  const [adding, setAdding] = useState(false);
   return (
     <div className="pb-section">
       <div className="pb-section__head">
         <h2 className="pb-section__title">
           Proof cases<span className="pb-count">{state.proofCases.length}</span>
         </h2>
+        <button
+          type="button"
+          className="pb-btn pb-btn--ghost pb-btn--sm"
+          aria-expanded={adding}
+          onClick={() => setAdding(!adding)}
+        >
+          <Icon name="plus" />
+          Add proof case
+        </button>
       </div>
-      {state.proofCases.length === 0 && (
-        <p className="pb-muted">
+      {state.proofCases.length === 0 && !adding && (
+        <p className="pb-faint pb-small">
           No proof cases yet. A proof case is something we did that backs a
           claim, with the notes that show it.
         </p>
@@ -35,9 +45,11 @@ export function ProofCasesSection({
       {state.proofCases.map((c) => (
         <CaseCard key={c.id} item={c} dispatch={dispatch} />
       ))}
+      {adding ? (
       <div className="pb-field">
         <input
           className="pb-input"
+          autoFocus
           placeholder="Title, for example: Pilot with a regional grid operator"
           aria-label="New proof case title"
           value={title}
@@ -81,6 +93,7 @@ export function ProofCasesSection({
                   setTitle("");
                   setSummary("");
                   setNamed(false);
+                  setAdding(false);
                 },
               );
             }}
@@ -88,9 +101,17 @@ export function ProofCasesSection({
             <Icon name="plus" />
             Add proof case
           </button>
+          <button
+            type="button"
+            className="pb-btn pb-btn--ghost"
+            onClick={() => setAdding(false)}
+          >
+            Cancel
+          </button>
         </div>
         <ErrorLine message={errRun.error} />
       </div>
+      ) : null}
     </div>
   );
 }

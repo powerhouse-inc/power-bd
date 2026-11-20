@@ -142,6 +142,7 @@ export function QuarterPanel({
             )}
           </p>
         ) : (
+          <div className="pb-table-wrap">
           <table className="pb-table pb-table--compact">
             <thead>
               <tr>
@@ -162,6 +163,7 @@ export function QuarterPanel({
               ))}
             </tbody>
           </table>
+          </div>
         )}
         {f.rows.length > 0 && noValue.length > 0 ? (
           <p className="pb-reassure">

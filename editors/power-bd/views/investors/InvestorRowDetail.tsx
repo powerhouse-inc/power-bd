@@ -83,6 +83,7 @@ export function InvestorRowDetail({
       <VaultNotes
         label="Thesis note"
         notes={row.thesisNote ? [row.thesisNote] : []}
+        single
         disabled={final}
         onAdd={(n, done) => onThesis(n, done)}
         onRemove={() => onThesis(null, () => {})}

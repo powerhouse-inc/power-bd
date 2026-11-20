@@ -17,7 +17,7 @@ import { NextStepsSection } from "../../components/shared/relationship/NextSteps
 import { ReferencesSection } from "../../components/shared/relationship/ReferencesSection.js";
 import {
   ErrorLine,
-  fmtInstant,
+  fmtDayIn,
   newDay,
   useRun,
   dispatchWith,
@@ -91,6 +91,11 @@ export function OpportunityDetail({
     id: d.header.id,
     question: d.state.global.question ?? "",
     open: d.state.global.status === "OPEN",
+    closedAs:
+      d.state.global.status === "OPEN"
+        ? undefined
+        : VOCABULARY.decisionStatus.find((t) => t.value === d.state.global.status)
+            ?.label,
   }));
   const personLabel = (a: string) =>
     a ? (team.nameFor(a) ?? `${a.slice(0, 6)}…${a.slice(-4)}`) : "someone";
@@ -116,6 +121,7 @@ export function OpportunityDetail({
   return (
     <div className="pb-page">
       <OpportunityHeader
+        ourZone={ourZone}
         name={s.name}
         status={s.status}
         path={path}
@@ -304,8 +310,11 @@ export function OpportunityDetail({
           Fit
         </div>
         <div className="pb-prop__value">
+          <span
+            className={`pb-tag pb-tag--pick ${fitTerm ? `pb-tag--${fitTerm.tone}` : "pb-tag--outline"}`}
+          >
           <select
-            className="pb-select pb-select--inline"
+            className="pb-tag__select"
             aria-label="Fit"
             value={s.fit ?? ""}
             onChange={(e) =>
@@ -326,14 +335,12 @@ export function OpportunityDetail({
               </option>
             ))}
           </select>
-          {fitTerm ? (
-            <span className={`pb-tag pb-tag--${fitTerm.tone}`}>
-              {fitTerm.label}
-            </span>
-          ) : null}
+            <Icon name="chevron-down" />
+          </span>
           <div className="pb-basis-full">
             <VaultNotes
               label="Fit reasoning note"
+              single
               notes={s.fitReasoning ? [s.fitReasoning] : []}
               onAdd={(n, done) =>
                 details.run(
@@ -431,6 +438,7 @@ export function OpportunityDetail({
           <div className="pb-basis-full">
             <VaultNotes
               label="Programme note"
+              single
               notes={s.programme ? [s.programme] : []}
               onAdd={(n, done) =>
                 details.run(
@@ -446,12 +454,16 @@ export function OpportunityDetail({
               }
             />
           </div>
-          {s.roundLabel ? (
-            <span className="pb-faint pb-small">· {s.roundLabel}</span>
-          ) : null}
-          {s.roundOpenedAt ? (
+          {s.roundLabel || s.roundOpenedAt ? (
             <span className="pb-faint pb-small">
-              · opened {fmtInstant(s.roundOpenedAt, ourZone)}
+              {[
+                s.roundLabel,
+                s.roundOpenedAt
+                  ? `opened ${fmtDayIn(s.roundOpenedAt, ourZone)}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           ) : null}
         </div>
@@ -459,6 +471,7 @@ export function OpportunityDetail({
       <ErrorLine message={details.error} />
 
       <ConditionsSection
+        ourZone={ourZone}
         items={s.conditions}
         decisions={decisions}
         onOpenDecision={(id) => select(id)}
@@ -480,6 +493,7 @@ export function OpportunityDetail({
         onRemove={(id, e) => send(actions.removeStep({ id }), e)}
       />
       <AttemptsSection
+        ourZone={ourZone}
         limit={s.attemptLimit ?? null}
         left={left}
         entity={s.applyingEntity ?? null}
@@ -488,6 +502,7 @@ export function OpportunityDetail({
         onEntity={(entity, e) => send(actions.setApplyingEntity({ entity }), e)}
       />
       <SubmissionsSection
+        ourZone={ourZone}
         items={s.submissions}
         steps={s.steps}
         checks={checks}

@@ -50,10 +50,24 @@ export function ConsortiumSection({
   const [role, setRole] = useState("");
   const [country, setCountry] = useState("");
   const [status, setStatus] = useState<PartnerStatus>("ASKED");
+  const [adding, setAdding] = useState(false);
   const name = (id: string) =>
     contacts.find((c) => c.id === id)?.name ?? "An organisation";
   return (
-    <Section title="Consortium" count={partners.length}>
+    <Section
+      title="Consortium"
+      count={partners.length}
+      action={
+        <button
+          className="pb-btn pb-btn--ghost pb-btn--sm"
+          aria-expanded={adding}
+          onClick={() => setAdding(!adding)}
+        >
+          <Icon name="plus" />
+          Add partner
+        </button>
+      }
+    >
       <div className="pb-row pb-mb-8">
         <span className="pb-small pb-muted">Coordinator</span>
         <select
@@ -119,6 +133,7 @@ export function ConsortiumSection({
           })}
         </div>
       )}
+      {adding ? (
       <div className="pb-row pb-wrap pb-mt-8">
         <select
           className="pb-select pb-select--inline"
@@ -190,6 +205,7 @@ export function ConsortiumSection({
           Add partner
         </button>
       </div>
+      ) : null}
       <ErrorLine message={run.error} />
     </Section>
   );

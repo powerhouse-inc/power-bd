@@ -123,11 +123,11 @@ export function FundingBoard({
                     {s.name || "Untitled opportunity"}
                   </div>
                   {d ? (
-                    <div className="pb-card__row" title="Deadline">
+                    <div className="pb-card__row pb-card__row--wrap" title="Deadline">
                       <Icon name="calendar" className="pb-icon pb-icon--xs" />
-                      <span>{d.step.label}</span>
+                      <span className="pb-card__label">{d.step.label}</span>
                       <span className="pb-card__date">
-                        · {fmtInstant(d.step.at, ourZone)}
+                        {fmtInstant(d.step.at, ourZone)}
                       </span>
                     </div>
                   ) : null}

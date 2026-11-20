@@ -156,7 +156,11 @@ export function DecisionsView({ driveId }: { driveId: string }) {
                       )}
                     </td>
                     <td>
-                      {n ? (
+                      {n && status !== "OPEN" ? (
+                        <span className="pb-relative is-overdue">
+                          {n} still {n === 1 ? "waits" : "wait"} on it
+                        </span>
+                      ) : n ? (
                         `${n} ${n === 1 ? "item" : "items"} waiting`
                       ) : (
                         <span className="pb-faint">Nothing</span>

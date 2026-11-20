@@ -40,6 +40,7 @@ export function OrganisationsView({ driveId }: { driveId: string }) {
   );
   const create = () => void createRecord("New organisation");
 
+  const anyTags = rows.some((r) => r.tags.length > 0);
   return (
     <div className="pb-page pb-page--wide">
       <div className="pb-page__head pb-page__head--row">
@@ -105,7 +106,7 @@ export function OrganisationsView({ driveId }: { driveId: string }) {
               <tr>
                 <th>Organisation</th>
                 <th>Country</th>
-                <th>Tags</th>
+                {anyTags ? <th>Tags</th> : null}
                 <th>Relationships</th>
               </tr>
             </thead>
@@ -120,6 +121,7 @@ export function OrganisationsView({ driveId }: { driveId: string }) {
                   <td>
                     {r.country || <span className="pb-faint">Not set</span>}
                   </td>
+                  {anyTags ? (
                   <td>
                     <span className="pb-tags">
                       {r.tags.map((t) => (
@@ -129,6 +131,7 @@ export function OrganisationsView({ driveId }: { driveId: string }) {
                       ))}
                     </span>
                   </td>
+                  ) : null}
                   <td>{r.relationships}</td>
                 </tr>
               ))}

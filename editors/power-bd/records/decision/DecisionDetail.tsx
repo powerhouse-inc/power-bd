@@ -88,35 +88,36 @@ export function DecisionDetail({
 
   return (
     <div className="pb-page">
-      <div className="pb-page__head">
+      <div className="pb-page__head pb-page__head--row">
         <span className="pb-page__icon pb-page__icon--yellow">
           <Icon name="decisions" />
         </span>
-        <input
-          className="pb-input pb-page__title"
+        <textarea
+          className="pb-page__title pb-title-input"
+          rows={1}
           aria-label="Question"
           placeholder="What needs deciding?"
           defaultValue={question}
           key={`q-${question}`}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
           onBlur={(e) =>
             e.target.value !== question &&
             e.target.value.trim() &&
-            setQuestion(e.target.value, s.context ?? "")
+            setQuestion(e.target.value.trim(), s.context ?? "")
           }
         />
+        <span className={`pb-tag pb-tag--${status?.tone}`}>
+          {status?.label}
+        </span>
       </div>
       <ErrorLine message={details.error} />
 
       <div className="pb-props">
-        <div className="pb-prop__key">
-          <Icon name="leads" />
-          Status
-        </div>
-        <div className="pb-prop__value">
-          <span className={`pb-tag pb-tag--${status?.tone}`}>
-            {status?.label}
-          </span>
-        </div>
         <div className="pb-prop__key">
           <Icon name="user" />
           Owner
@@ -165,21 +166,26 @@ export function DecisionDetail({
           ) : null}
           <ErrorLine message={due.error} />
         </div>
+        <div className="pb-prop__key">
+          <Icon name="note" />
+          Context
+        </div>
+        <div className="pb-prop__value">
+          <textarea
+            className="pb-textarea pb-textarea--short"
+            rows={2}
+            aria-label="Context"
+            placeholder="What should the person answering know?"
+            defaultValue={s.context ?? ""}
+            key={`c-${s.context ?? ""}`}
+            onBlur={(e) =>
+              e.target.value !== (s.context ?? "") &&
+              question.trim() &&
+              setQuestion(question, e.target.value)
+            }
+          />
+        </div>
       </div>
-
-      <textarea
-        className="pb-textarea pb-mt-14"
-
-        aria-label="Context"
-        placeholder="What should the person answering know?"
-        defaultValue={s.context ?? ""}
-        key={`c-${s.context ?? ""}`}
-        onBlur={(e) =>
-          e.target.value !== (s.context ?? "") &&
-          question.trim() &&
-          setQuestion(question, e.target.value)
-        }
-      />
       {!question.trim() && (
         <p className="pb-faint pb-small">
           Write the question first; the context is saved with it.
@@ -228,8 +234,10 @@ export function DecisionDetail({
           </div>
         ) : s.status === "WITHDRAWN" ? (
           <p className="pb-muted">
-            Withdrawn{s.reason ? `: ${s.reason}` : ""}. Nothing waits on it any
-            more.
+            Withdrawn{s.reason ? `: ${s.reason}` : ""}.{" "}
+            {total === 0
+              ? "Nothing waits on it any more."
+              : `${total} ${total === 1 ? "item" : "items"} above still ${total === 1 ? "points" : "point"} at it: choose another decision there, or take this one off.`}
           </p>
         ) : (
           <>

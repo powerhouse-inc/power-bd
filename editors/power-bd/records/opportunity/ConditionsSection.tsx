@@ -1,3 +1,4 @@
+import { SourceText } from "./SourceText.js";
 import type {
   AddConditionInput,
   ConditionKind,
@@ -10,6 +11,7 @@ import { Icon } from "../../components/Icon.js";
 import { VaultNoteChip } from "../../components/vault/VaultNoteLink.js";
 import {
   ErrorLine,
+  fmtDayIn,
   Section,
   useRun,
   type OnErrors,
@@ -22,7 +24,6 @@ import {
 } from "../../kit/funding/index.js";
 import type { DecisionChoice } from "./types.js";
 
-const day = (iso: string) => iso.slice(0, 10);
 const KIND_VALUES = CONDITION_KINDS.map(([value]) => value);
 
 /** The ring's fill is data, so it is the one inline style: a custom property. */
@@ -44,6 +45,7 @@ export type Cond = {
 /** "Can we apply?": every condition with its state, source and checked day. */
 export function ConditionsSection({
   items,
+  ourZone,
   decisions,
   onOpenDecision,
   onAdd,
@@ -51,6 +53,7 @@ export function ConditionsSection({
   onRemove,
   onDecisions,
 }: {
+  ourZone: string;
   items: readonly Cond[];
   decisions: readonly DecisionChoice[];
   onOpenDecision: (id: string) => void;
@@ -73,6 +76,7 @@ export function ConditionsSection({
   const [decisionId, setDecisionId] = useState("");
   const question = (id: string) =>
     decisions.find((d) => d.id === id)?.question || "A company decision";
+  const closedAs = (id: string) => decisions.find((d) => d.id === id)?.closedAs;
   return (
     <Section
       title="Can we apply?"
@@ -117,136 +121,127 @@ export function ConditionsSection({
           No conditions yet. List who may apply and what the funder asks.
         </p>
       ) : (
-        <table className="pb-table pb-table--compact">
-          <thead>
-            <tr>
-              <th>Condition</th>
-              <th>State</th>
-              <th>Relies on</th>
-              <th>Source, checked</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((c) => {
-              const st = VOCABULARY.conditionState.find(
-                (t) => t.value === c.state,
-              );
-              return (
-                <tr key={c.id}>
-                  <td>
-                    {c.text}
-                    <span className="pb-table__sub">
-                      {CONDITION_KINDS.find(([value]) => value === c.kind)?.[1]}
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`pb-tag pb-tag--${st?.tone}`}>
-                      {st?.label}
-                    </span>
-                    <select
-                      className="pb-select pb-select--inline pb-ml-6"
-                      aria-label={`State of: ${c.text}`}
-                      value={c.state}
-                      onChange={(e) => {
-                        const state = enumValue(
-                          CONDITION_STATES,
-                          e.target.value,
-                        );
-                        if (!state) return;
-                        run.run((er) =>
-                          onMark(c.id, state, new Date().toISOString(), er),
-                        );
-                      }}
-                    >
-                      {VOCABULARY.conditionState.map((s) => (
-                        <option key={s.value} value={s.value}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    {c.decisionIds.map((id) => (
-                      <span key={id} className="pb-row pb-gap-2">
-                        <button
-                          className="pb-ref pb-clickable"
-                          onClick={() => onOpenDecision(id)}
-                        >
-                          <Icon name="decisions" />
-                          <span>{question(id)}</span>
-                        </button>
-                        <button
-                          className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon"
-                          aria-label={`Stop waiting on: ${question(id)}`}
-                          onClick={() =>
-                            run.run((er) =>
-                              onDecisions(
-                                c.id,
-                                c.decisionIds.filter((d) => d !== id),
-                                er,
-                              ),
-                            )
-                          }
-                        >
-                          <Icon name="close" />
-                        </button>
-                      </span>
+        <ul className="pb-conds">
+          {items.map((c) => {
+            const st = VOCABULARY.conditionState.find(
+              (t) => t.value === c.state,
+            );
+            const offered = decisions.filter(
+              (d) => d.open && !c.decisionIds.includes(d.id),
+            );
+            const canAdd = offered.length > 0;
+            return (
+              <li key={c.id} className="pb-cond">
+                <span className={`pb-tag pb-tag--${st?.tone} pb-tag--pick`}>
+                  <select
+                    className="pb-tag__select"
+                    aria-label={`State of: ${c.text}`}
+                    value={c.state}
+                    onChange={(e) => {
+                      const state = enumValue(CONDITION_STATES, e.target.value);
+                      if (!state) return;
+                      run.run((er) =>
+                        onMark(c.id, state, new Date().toISOString(), er),
+                      );
+                    }}
+                  >
+                    {VOCABULARY.conditionState.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
                     ))}
-                    {decisions.some((d) => !c.decisionIds.includes(d.id)) ? (
-                      <select
-                        className="pb-select pb-select--inline"
-                        aria-label={`Add a decision to: ${c.text}`}
-                        value=""
-                        onChange={(e) =>
-                          e.target.value
-                            ? run.run((er) =>
+                  </select>
+                  <Icon name="chevron-down" />
+                </span>
+                <div className="pb-cond__main">
+                  <p className="pb-cond__text">{c.text}</p>
+                  <p className="pb-cond__meta">
+                    {CONDITION_KINDS.find(([value]) => value === c.kind)?.[1]}
+                    {" · "}
+                    <SourceText source={c.source} />
+                    {" · checked "}
+                    {fmtDayIn(c.checkedAt, ourZone)}
+                  </p>
+                  {c.decisionIds.length + c.factNotes.length > 0 || canAdd ? (
+                    <div className="pb-cond__relies">
+                      {c.decisionIds.length + c.factNotes.length > 0 ? (
+                        <span className="pb-cond__label">Relies on</span>
+                      ) : null}
+                      {c.decisionIds.map((id) => (
+                        <span key={id} className="pb-ref">
+                          <Icon name="decisions" />
+                          <button
+                            className="pb-link pb-ref__title"
+                            onClick={() => onOpenDecision(id)}
+                          >
+                            {question(id)}
+                          </button>
+                          {closedAs(id) ? (
+                            <span className="pb-ref__kind">{closedAs(id)}</span>
+                          ) : null}
+                          <button
+                            className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon"
+                            aria-label={`Stop waiting on: ${question(id)}`}
+                            onClick={() =>
+                              run.run((er) =>
                                 onDecisions(
                                   c.id,
-                                  [...c.decisionIds, e.target.value],
+                                  c.decisionIds.filter((d) => d !== id),
                                   er,
                                 ),
                               )
-                            : undefined
-                        }
-                      >
-                        <option value="">Add a decision</option>
-                        {decisions
-                          .filter((d) => !c.decisionIds.includes(d.id))
-                          .map((d) => (
-                            <option key={d.id} value={d.id}>
-                              {d.question || "A company decision"}
-                            </option>
-                          ))}
-                      </select>
-                    ) : null}
-                    {c.factNotes.map((n) => (
-                      <VaultNoteChip key={n.id} note={n} />
-                    ))}
-                    {c.decisionIds.length + c.factNotes.length === 0 ? (
-                      <span className="pb-faint">None</span>
-                    ) : null}
-                  </td>
-                  <td className="pb-small pb-muted">
-                    {c.source}
-                    <span className="pb-table__sub">
-                      checked {day(c.checkedAt)}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon"
-                      aria-label={`Remove condition: ${c.text}`}
-                      onClick={() => run.run((er) => onRemove(c.id, er))}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                            }
+                          >
+                            <Icon name="close" />
+                          </button>
+                        </span>
+                      ))}
+                      {c.factNotes.map((n) => (
+                        <VaultNoteChip key={n.id} note={n} />
+                      ))}
+                      {canAdd ? (
+                        <select
+                          className="pb-select pb-select--inline pb-select--quiet"
+                          aria-label={`Add a decision to: ${c.text}`}
+                          value=""
+                          onChange={(e) =>
+                            e.target.value
+                              ? run.run((er) =>
+                                  onDecisions(
+                                    c.id,
+                                    [...c.decisionIds, e.target.value],
+                                    er,
+                                  ),
+                                )
+                              : undefined
+                          }
+                        >
+                          <option value="">
+                            {c.decisionIds.length > 0
+                              ? "Add another decision"
+                              : "Relies on a decision…"}
+                          </option>
+                          {offered.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.question || "A company decision"}
+                              </option>
+                            ))}
+                        </select>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                <button
+                  className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon pb-cond__remove"
+                  aria-label={`Remove condition: ${c.text}`}
+                  onClick={() => run.run((er) => onRemove(c.id, er))}
+                >
+                  <Icon name="trash" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
       <ErrorLine message={run.error} />
       {adding ? (

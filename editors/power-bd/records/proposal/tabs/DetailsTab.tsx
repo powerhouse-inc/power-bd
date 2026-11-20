@@ -1,3 +1,5 @@
+import type { IconName } from "../../../../../design-system/icons.js";
+import { Icon } from "../../../components/Icon.js";
 import {
   actions,
   type SetProposalDetailsInput,
@@ -71,6 +73,14 @@ const TEXT_ROWS: {
 ];
 
 /** Details and parties. */
+/** The icon beside each row's label, as on the other record pages. */
+const ROW_ICONS: Record<string, IconName> = {
+  Title: "note",
+  "Short code": "hash",
+  Currency: "funding",
+  "Valid until": "calendar",
+};
+
 export function DetailsTab({
   s,
   send,
@@ -95,11 +105,14 @@ export function DetailsTab({
     ? `${s.recipient.contactId}|${s.recipient.personId ?? ""}`
     : "";
   return (
-    <div className="pb-stack pb-gap-12">
+    <div className="pb-stack pb-gap-12 pb-section--narrow">
       <div className="pb-props">
         {TEXT_ROWS.map((row) => (
           <div key={row.label} className="pb-contents">
-            <div className="pb-prop__key">{row.label}</div>
+            <div className="pb-prop__key">
+              <Icon name={ROW_ICONS[row.label] ?? "note"} />
+              {row.label}
+            </div>
             <div
               className="pb-prop__value is-readonly"
               data-find={`field:${row.field.key}`}
@@ -117,7 +130,10 @@ export function DetailsTab({
             </div>
           </div>
         ))}
-        <div className="pb-prop__key">Signing</div>
+        <div className="pb-prop__key">
+          <Icon name="shield" />
+          Signing
+        </div>
         <div className="pb-prop__value pb-stack pb-gap-4">
           <Cell
             field={BINDING}
@@ -132,9 +148,15 @@ export function DetailsTab({
             onCommit={(v) => set({ processesPersonalData: !!v })}
           />
         </div>
-        <div className="pb-prop__key">Client</div>
+        <div className="pb-prop__key">
+          <Icon name="sales" />
+          Client
+        </div>
         <div className="pb-prop__value">{leadName}</div>
-        <div className="pb-prop__key">Recipient</div>
+        <div className="pb-prop__key">
+          <Icon name="user" />
+          Recipient
+        </div>
         <div className="pb-prop__value">
           <select
             className="pb-select pb-input--auto"
@@ -165,10 +187,16 @@ export function DetailsTab({
             )}
           </select>
         </div>
-      </div>
+        <div className="pb-prop__key">
+          <Icon name="organisations" />
+          Contracting entity
+        </div>
+        <div className="pb-prop__value is-readonly">
+          <div className="pb-basis-full">
       <VaultNotes
-        label="Contracting entity (a company fact in the vault)"
+        label="A company fact in the vault"
         notes={s.contractingEntity ? [s.contractingEntity] : []}
+        single
         disabled={disabled}
         error={entityRun.error ?? undefined}
         onAdd={(n) =>
@@ -182,6 +210,9 @@ export function DetailsTab({
           )
         }
       />
+          </div>
+        </div>
+      </div>
       <ErrorLine message={run.error} />
     </div>
   );

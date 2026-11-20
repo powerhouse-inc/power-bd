@@ -1,15 +1,18 @@
 import { VOCABULARY } from "../../../../design-system/vocabulary.js";
+import { fmtDayIn } from "../../components/shared/relationship/common.js";
 import { Icon } from "../../components/Icon.js";
 import type { statusPath } from "../../kit/funding/index.js";
 
 /** The page title with its status tag, and the status path beneath. */
 export function OpportunityHeader({
   name,
+  ourZone,
   status,
   path,
   goDecision,
   personLabel,
 }: {
+  ourZone: string;
   name: string | null | undefined;
   status: string;
   path: ReturnType<typeof statusPath>;
@@ -57,7 +60,7 @@ export function OpportunityHeader({
             {p.gate && goDecision ? (
               <span className="pb-path__note">
                 {personLabel(goDecision.decidedBy)},{" "}
-                {goDecision.decidedAt.slice(0, 10)}
+                {fmtDayIn(goDecision.decidedAt, ourZone)}
               </span>
             ) : null}
             {p.blocked ? <span className="pb-path__note">Blocked</span> : null}

@@ -19,6 +19,7 @@ export function People({
   send: (action: ContactAction, onErrors: OnErrors) => void;
 }) {
   const add = useRun();
+  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({
     name: "",
     role: "",
@@ -41,26 +42,45 @@ export function People({
           }),
           e,
         ),
-      () => setDraft({ name: "", role: "", email: "", phone: "" }),
+      () => {
+        setDraft({ name: "", role: "", email: "", phone: "" });
+        setAdding(false);
+      },
     );
   };
   return (
-    <Section title="People" count={people.length}>
-      {people.length === 0 ? (
-        <p className="pb-muted">Nobody added yet.</p>
+    <Section
+      title="People"
+      count={people.length}
+      action={
+        <button
+          type="button"
+          className="pb-btn pb-btn--ghost pb-btn--sm"
+          aria-expanded={adding}
+          onClick={() => setAdding(!adding)}
+        >
+          <Icon name="plus" />
+          Add a person
+        </button>
+      }
+    >
+      {people.length === 0 && !adding ? (
+        <p className="pb-faint pb-small">
+          Nobody added yet. Add the people you talk to here.
+        </p>
       ) : (
         people.map((p) => <PersonRow key={p.id} person={p} send={send} />)
       )}
-      <div className="pb-field pb-mt-12">
-        <span className="pb-field__label">Add a person</span>
-        <span className="pb-flex pb-gap-8 pb-wrap">
+      {adding ? (
+      <div className="pb-field pb-mt-8">
+        <span className="pb-row">
           {(["name", "role", "email", "phone"] as const).map((k) => (
             <input
               key={k}
-              className="pb-input pb-flex-1 pb-minw-140"
-
+              className="pb-input"
+              autoFocus={k === "name"}
               placeholder={k[0].toUpperCase() + k.slice(1)}
-              aria-label={k}
+              aria-label={k[0].toUpperCase() + k.slice(1)}
               value={draft[k]}
               onChange={set(k)}
               onKeyDown={(e) => e.key === "Enter" && submit()}
@@ -71,12 +91,12 @@ export function People({
             disabled={!draft.name.trim()}
             onClick={submit}
           >
-            <Icon name="plus" />
             Add person
           </button>
         </span>
-        <ErrorLine message={add.error} />
       </div>
+      ) : null}
+      <ErrorLine message={add.error} />
     </Section>
   );
 }

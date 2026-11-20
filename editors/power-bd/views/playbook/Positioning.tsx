@@ -9,14 +9,18 @@ import type { Dispatch } from "./run.js";
 import { dispatchWith, useRun } from "../../components/shared/useRun.js";
 
 /** The id of the field a first positioning is written in, so the empty playbook's button can go to it. */
-export const NEW_POSITIONING_TITLE = "pb-new-positioning-title";
 
 export function PositioningSection({
   state,
   dispatch,
+  adding,
+  setAdding,
 }: {
   state: PlaybookState;
   dispatch: Dispatch;
+  /** The form to write one is open; the page's empty state opens it too. */
+  adding: boolean;
+  setAdding: (open: boolean) => void;
 }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -28,10 +32,19 @@ export function PositioningSection({
           Positioning
           <span className="pb-count">{state.positioning.length}</span>
         </h2>
+        <button
+          type="button"
+          className="pb-btn pb-btn--ghost pb-btn--sm"
+          aria-expanded={adding}
+          onClick={() => setAdding(!adding)}
+        >
+          <Icon name="plus" />
+          Add positioning
+        </button>
       </div>
-      {state.positioning.length === 0 && (
-        <p className="pb-muted">
-          No positioning yet. Write the first one below; it starts as a draft.
+      {state.positioning.length === 0 && !adding && (
+        <p className="pb-faint pb-small">
+          No positioning yet. The first one starts as a draft.
         </p>
       )}
       {state.positioning.map((item) => (
@@ -42,10 +55,11 @@ export function PositioningSection({
           dispatch={dispatch}
         />
       ))}
+      {adding ? (
       <div className="pb-field">
         <input
           className="pb-input"
-          id={NEW_POSITIONING_TITLE}
+          autoFocus
           placeholder="Title, for example: For funders"
           aria-label="New positioning title"
           value={title}
@@ -78,6 +92,7 @@ export function PositioningSection({
                 () => {
                   setTitle("");
                   setText("");
+                  setAdding(false);
                 },
               );
             }}
@@ -85,9 +100,17 @@ export function PositioningSection({
             <Icon name="plus" />
             Add positioning
           </button>
+          <button
+            type="button"
+            className="pb-btn pb-btn--ghost"
+            onClick={() => setAdding(false)}
+          >
+            Cancel
+          </button>
         </div>
         <ErrorLine message={errRun.error} />
       </div>
+      ) : null}
     </div>
   );
 }

@@ -14,12 +14,11 @@ import { useState } from "react";
 import { useRenameRecord } from "../../components/shared/useRenameRecord.js";
 import { Icon } from "../../components/Icon.js";
 import {
-  Section,
   useRun,
   dispatchWith,
   type OnErrors,
 } from "../../components/shared/relationship/common.js";
-import { CommitField } from "../settings/CommitField.js";
+import { PropInput } from "../../components/shared/PropInput.js";
 import { Gathered } from "./Gathered.js";
 import { People } from "./People.js";
 import { DeleteRecord } from "../../components/shared/DeleteRecord.js";
@@ -74,12 +73,22 @@ export function ContactDetail({
     );
   };
 
+  const prop = (icon: Parameters<typeof Icon>[0]["name"], label: string) => (
+    <div className="pb-prop__key">
+      <Icon name={icon} />
+      {label}
+    </div>
+  );
+
   return (
     <div className="pb-page">
       <div className="pb-page__head pb-page__head--row">
+        <span className="pb-page__icon pb-page__icon--green">
+          <Icon name="organisations" />
+        </span>
         <h1 className="pb-page__title">{organisationLabel(s.name)}</h1>
         {archived && <span className="pb-tag pb-tag--default">Archived</span>}
-        <span className="pb-toolbar__spacer pb-flex-1" />
+        <span className="pb-flex-1" />
         <button
           className="pb-btn pb-btn--sm"
           onClick={() =>
@@ -94,79 +103,88 @@ export function ContactDetail({
       </div>
       <ErrorLine message={archive.error} />
       <p className="pb-reassure pb-mb-12">
-        Archiving hides the organisation from new work. Nothing is deleted.
+        <Icon name="shield" />
+        {archived
+          ? "Archived organisations stay out of new work. Bringing it back changes nothing else."
+          : "Archiving hides the organisation from new work. Nothing is deleted."}
       </p>
-      {onMaps.length > 0 ? (
-        <p className="pb-small pb-flex pb-flex--center pb-gap-8">
-          <Icon name="compass" />
-          <span>On the maps of:</span>
-          {onMaps.map((m) => (
-            <button key={m.id} type="button" className="pb-btn pb-btn--ghost pb-btn--sm" onClick={() => open(m.id)}>
-              {m.name}
-            </button>
-          ))}
-        </p>
-      ) : null}
 
-      <Section title="Details">
-        <div className="pb-grid pb-gap-10 pb-autofit-220">
-          <CommitField
+      <div className="pb-props">
+        {prop("organisations", "Name")}
+        <div className="pb-prop__value">
+          <PropInput
             label="Name"
             value={s.name ?? ""}
-            onCommit={(v) => setProfile({ name: v })}
+            onCommit={(v) => v && setProfile({ name: v })}
           />
-          <CommitField
+        </div>
+        {prop("globe", "Website")}
+        <div className="pb-prop__value">
+          <PropInput
             label="Website"
+            type="url"
             value={s.website ?? ""}
             onCommit={(v) => setProfile({ website: v })}
           />
-          <CommitField
+        </div>
+        {prop("mail", "Email")}
+        <div className="pb-prop__value">
+          <PropInput
             label="Email"
+            type="email"
             value={s.email ?? ""}
             onCommit={(v) => setProfile({ email: v })}
           />
-          <CommitField
+        </div>
+        {prop("phone", "Phone")}
+        <div className="pb-prop__value">
+          <PropInput
             label="Phone"
+            type="tel"
             value={s.phone ?? ""}
             onCommit={(v) => setProfile({ phone: v })}
           />
         </div>
-        <ErrorLine message={profile.error} />
-      </Section>
-
-      <Section title="Address">
-        <div className="pb-grid pb-gap-10 pb-autofit-180">
-          <CommitField
+        {prop("flag", "Country")}
+        <div className="pb-prop__value">
+          <PropInput
             label="Country"
+            className="pb-w-200"
             value={s.address.country ?? ""}
             onCommit={(v) => setAddress({ country: v })}
           />
-          <CommitField
+        </div>
+        {prop("pin", "Address")}
+        <div className="pb-prop__value">
+          <PropInput
             label="Street"
+            placeholder="Street"
             value={s.address.street ?? ""}
             onCommit={(v) => setAddress({ street: v })}
           />
-          <CommitField
+          <PropInput
             label="Postal code"
+            placeholder="Postal code"
+            className="pb-w-130"
             value={s.address.postalCode ?? ""}
             onCommit={(v) => setAddress({ postalCode: v })}
           />
-          <CommitField
+          <PropInput
             label="City"
+            placeholder="City"
+            className="pb-w-160"
             value={s.address.city ?? ""}
             onCommit={(v) => setAddress({ city: v })}
           />
         </div>
-        <ErrorLine message={address.error} />
-      </Section>
-
-      <Section title="Tags">
-        <span className="pb-tags">
+        {prop("hash", "Tags")}
+        <div className="pb-prop__value">
           {s.tags.map((t) => (
-            <span key={t} className="pb-tag pb-tag--default">
+            <span key={t} className="pb-tag pb-tag--default pb-tag--removable">
               {t}
               <button
-                className="pb-btn pb-btn--ghost pb-btn--sm"
+                type="button"
+                className="pb-tag__remove"
                 aria-label={`Remove tag ${t}`}
                 onClick={() =>
                   tagRun.run((e) => send(actions.removeTag({ tag: t }), e))
@@ -177,27 +195,44 @@ export function ContactDetail({
             </span>
           ))}
           <input
-            className="pb-input pb-maxw-160"
-
+            className="pb-input pb-input--offer pb-w-130"
             placeholder="Add a tag"
             aria-label="Add a tag"
             value={tag}
             onChange={(e) => setTag(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addTag()}
+            onBlur={addTag}
           />
-        </span>
-        <ErrorLine message={tagRun.error} />
-      </Section>
-
-      <Section title="Notes">
-        <NotesField
-          value={s.notes ?? ""}
-          onCommit={(v) =>
-            notes.run((e) => send(actions.setProfile({ notes: v }), e))
-          }
-        />
-        <ErrorLine message={notes.error} />
-      </Section>
+        </div>
+        {onMaps.length > 0 ? (
+          <>
+            {prop("compass", "On the maps of")}
+            <div className="pb-prop__value">
+              {onMaps.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="pb-ref pb-link"
+                  onClick={() => open(m.id)}
+                >
+                  <Icon name="compass" />
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+        {prop("note", "Notes")}
+        <div className="pb-prop__value">
+          <NotesField
+            value={s.notes ?? ""}
+            onCommit={(v) =>
+              notes.run((e) => send(actions.setProfile({ notes: v }), e))
+            }
+          />
+        </div>
+      </div>
+      <ErrorLine message={profile.error ?? address.error ?? tagRun.error ?? notes.error} />
 
       <People people={s.people} send={send} />
       <Gathered contactId={document.header.id} />

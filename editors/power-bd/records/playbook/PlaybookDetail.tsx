@@ -1,9 +1,9 @@
+import { useState } from "react";
 import type { PlaybookState } from "document-models/playbook";
 import { EmptyStart } from "../../components/EmptyStart.js";
 import { Icon } from "../../components/Icon.js";
 import { NeverClaimsSection } from "../../views/playbook/NeverClaims.js";
 import {
-  NEW_POSITIONING_TITLE,
   PositioningSection,
 } from "../../views/playbook/Positioning.js";
 import { ProofCasesSection } from "../../views/playbook/ProofCases.js";
@@ -22,6 +22,7 @@ export function PlaybookDetail({
       state.proofCases.length +
       state.neverClaims.length ===
     0;
+  const [writing, setWriting] = useState(false);
   return (
     <div className="pb-page">
       <div className="pb-page__head">
@@ -44,9 +45,7 @@ export function PlaybookDetail({
             <button
               type="button"
               className="pb-btn pb-btn--primary"
-              onClick={() =>
-                document.getElementById(NEW_POSITIONING_TITLE)?.focus()
-              }
+              onClick={() => setWriting(true)}
             >
               <Icon name="plus" />
               Write your first positioning
@@ -54,7 +53,12 @@ export function PlaybookDetail({
           }
         />
       )}
-      <PositioningSection state={state} dispatch={dispatch} />
+      <PositioningSection
+        state={state}
+        dispatch={dispatch}
+        adding={writing}
+        setAdding={setWriting}
+      />
       <ProofCasesSection state={state} dispatch={dispatch} />
       <NeverClaimsSection state={state} dispatch={dispatch} />
     </div>

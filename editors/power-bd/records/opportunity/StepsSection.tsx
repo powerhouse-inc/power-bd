@@ -1,9 +1,11 @@
+import { SourceText } from "./SourceText.js";
 import type { AddStepInput, StepKind } from "document-models/opportunity";
 import { generateId } from "document-model";
 import { useState } from "react";
 import { Icon } from "../../components/Icon.js";
 import {
   ErrorLine,
+  fmtDayIn,
   fmtInstant,
   Section,
   useRun,
@@ -12,7 +14,6 @@ import {
 import { enumValue } from "../../kit/enums.js";
 import { STEP_KINDS, zonedToInstant } from "../../kit/funding/index.js";
 
-const day = (iso: string) => iso.slice(0, 10);
 const KIND_VALUES = STEP_KINDS.map(([value]) => value);
 
 export type StepItem = {
@@ -68,6 +69,7 @@ export function StepsSection({
       {sorted.length === 0 ? (
         <p className="pb-faint pb-small">No dated steps yet.</p>
       ) : (
+        <div className="pb-table-wrap">
         <table className="pb-table pb-table--compact">
           <thead>
             <tr>
@@ -101,8 +103,9 @@ export function StepsSection({
                       </span>
                     ) : null}
                     <span className="pb-table__sub">
-                      {STEP_KINDS.find(([v]) => v === s.kind)?.[1]} · {s.source}
-                      , checked {day(s.checkedAt)}
+                      {STEP_KINDS.find(([v]) => v === s.kind)?.[1]} ·{" "}
+                      <SourceText source={s.source} /> · checked{" "}
+                      {fmtDayIn(s.checkedAt, ourZone)}
                     </span>
                   </td>
                   <td className="pb-num">{fmtInstant(s.at, ourZone)}</td>
@@ -133,6 +136,7 @@ export function StepsSection({
             })}
           </tbody>
         </table>
+        </div>
       )}
       <p className="pb-reassure">
         <Icon name="shield" />

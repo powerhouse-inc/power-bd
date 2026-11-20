@@ -18,10 +18,10 @@ export function NextStep({ next, inCard = false }: { next: Next; inCard?: boolea
     <>
       {next.kind === "step" ? (
         <>
-          {next.text}
+          {inCard ? <span className="pb-card__label">{next.text}</span> : next.text}
           {next.dueDate ? (
             inCard ? (
-              <span className="pb-card__date"> · {fmtDay(next.dueDate)}</span>
+              <span className="pb-card__date">{fmtDay(next.dueDate)}</span>
             ) : next.overdue ? (
               <span className="pb-relative is-overdue">
                 {" "}
@@ -37,7 +37,7 @@ export function NextStep({ next, inCard = false }: { next: Next; inCard?: boolea
       ) : next.kind === "none" ? (
         <span className="pb-faint">Closed</span>
       ) : (
-        <span className="pb-faint">None yet</span>
+        <span className="pb-faint">No next step yet</span>
       )}
     </>
   );

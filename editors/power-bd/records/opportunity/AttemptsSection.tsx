@@ -1,18 +1,19 @@
+import { SourceText } from "./SourceText.js";
+import { VaultNotes } from "../../components/shared/VaultNotes.js";
 import type {
   SetApplyingEntityEntityInput,
   SetAttemptLimitInput,
 } from "document-models/opportunity";
+import { Icon } from "../../components/Icon.js";
 import { useState } from "react";
 import {
   ErrorLine,
+  fmtDayIn,
   Section,
   useRun,
   type OnErrors,
 } from "../../components/shared/relationship/common.js";
-import { VaultNoteChip } from "../../components/vault/VaultNoteLink.js";
-import { VaultNotePicker } from "../../components/vault/VaultNotePicker.js";
 
-const day = (iso: string) => iso.slice(0, 10);
 
 export type Limit = {
   max: number;
@@ -24,12 +25,14 @@ export type Limit = {
 /** The attempt limit, attempts left, and the entity that applies. */
 export function AttemptsSection({
   limit,
+  ourZone,
   left,
   entity,
   onSet,
   onClear,
   onEntity,
 }: {
+  ourZone: string;
   limit: Limit;
   left: number | null;
   entity: { id: string; title: string } | null;
@@ -41,8 +44,21 @@ export function AttemptsSection({
   const [max, setMax] = useState("");
   const [withdrawn, setWithdrawn] = useState(false);
   const [source, setSource] = useState("");
+  const [setting, setSetting] = useState(false);
   return (
-    <Section title="Attempts left">
+    <Section
+      title="Attempts left"
+      action={
+        <button
+          className="pb-btn pb-btn--ghost pb-btn--sm"
+          aria-expanded={setting}
+          onClick={() => setSetting(!setting)}
+        >
+          <Icon name={limit ? "edit" : "plus"} />
+          {limit ? "Change the limit" : "Set a limit"}
+        </button>
+      }
+    >
       {limit ? (
         <p>
           <strong>
@@ -59,7 +75,8 @@ export function AttemptsSection({
           </span>
           <span className="pb-faint pb-small">
             {" "}
-            {limit.source}, checked {day(limit.checkedAt)}
+            <SourceText source={limit.source} /> · checked{" "}
+            {fmtDayIn(limit.checkedAt, ourZone)}
           </span>{" "}
           <button
             className="pb-btn pb-btn--ghost pb-btn--sm"
@@ -71,6 +88,7 @@ export function AttemptsSection({
       ) : (
         <p className="pb-faint pb-small">No attempt limit recorded.</p>
       )}
+      {setting ? (
       <div className="pb-row pb-wrap">
         <input
           className="pb-input pb-w-90"
@@ -84,6 +102,7 @@ export function AttemptsSection({
         <label className="pb-row pb-small">
           <input
             type="checkbox"
+            className="pb-check"
             checked={withdrawn}
             onChange={(e) => setWithdrawn(e.target.checked)}
           />
@@ -100,37 +119,32 @@ export function AttemptsSection({
           className="pb-btn pb-btn--sm"
           disabled={!max || !source.trim()}
           onClick={() =>
-            run.run((er) =>
-              onSet(
-                {
-                  max: Number(max),
-                  withdrawnCounts: withdrawn,
-                  source: source.trim(),
-                  checkedAt: new Date().toISOString(),
-                },
-                er,
-              ),
+            run.run(
+              (er) =>
+                onSet(
+                  {
+                    max: Number(max),
+                    withdrawnCounts: withdrawn,
+                    source: source.trim(),
+                    checkedAt: new Date().toISOString(),
+                  },
+                  er,
+                ),
+              () => setSetting(false),
             )
           }
         >
           {limit ? "Change the limit" : "Set the limit"}
         </button>
       </div>
-      <div className="pb-row pb-wrap pb-align-start pb-mt-8">
-        <span className="pb-small pb-muted pb-mt-6">Applying entity:</span>
-        {entity ? (
-          <VaultNoteChip note={entity} />
-        ) : (
-          <span className="pb-faint pb-small pb-mt-6">Not set</span>
-        )}
-        <div className="pb-flex-1 pb-minw-240">
-          <VaultNotePicker
-            label="Applying entity"
-            linked={entity ? [entity.id] : []}
-            onPick={(note, clear) => run.run((er) => onEntity(note, er), clear)}
-          />
-        </div>
-      </div>
+      ) : null}
+      <VaultNotes
+        label="Applying entity"
+        single
+        notes={entity ? [entity] : []}
+        onAdd={(note, done) => run.run((er) => onEntity(note, er), done)}
+        onRemove={() => run.run((er) => onEntity(null, er))}
+      />
       <ErrorLine message={run.error} />
     </Section>
   );

@@ -1,5 +1,6 @@
 import type { PlaceCounts } from "../kit/drive-plan.js";
 import { PLACES, countFor, type PlaceId } from "../kit/places.js";
+import { railLabel, sidebarToggleLabel, type SidebarState } from "../kit/sidebar/index.js";
 import { Icon } from "./Icon.js";
 
 const MARK_PATH =
@@ -9,10 +10,14 @@ interface Props {
   active: PlaceId;
   counts: PlaceCounts;
   onPick: (id: PlaceId) => void;
+  /** "rail": icons only, each named in its tooltip. */
+  state?: SidebarState;
+  onToggle?: () => void;
 }
 
 /** The places people work in, then the Agent and Settings at the foot. */
-export function Sidebar({ active, counts, onPick }: Props) {
+export function Sidebar({ active, counts, onPick, state = "open", onToggle }: Props) {
+  const rail = state === "rail";
   const item = (id: PlaceId) => {
     const place = PLACES.find((p) => p.id === id)!;
     const count = countFor(id, counts);
@@ -22,6 +27,8 @@ export function Sidebar({ active, counts, onPick }: Props) {
         className={`pb-nav__item${id === active ? " is-active" : ""}`}
         href="#"
         aria-current={id === active ? "page" : undefined}
+        aria-label={rail ? railLabel(place.label, count) : undefined}
+        title={rail ? railLabel(place.label, count) : undefined}
         onClick={(e) => {
           e.preventDefault();
           onPick(id);
@@ -36,7 +43,7 @@ export function Sidebar({ active, counts, onPick }: Props) {
     );
   };
   return (
-    <aside className="pb-sidebar" aria-label="Places">
+    <aside className={rail ? "pb-sidebar pb-sidebar--rail" : "pb-sidebar"} aria-label="Places">
       <div className="pb-sidebar__brand">
         <svg
           className="pb-brand__mark"
@@ -50,7 +57,19 @@ export function Sidebar({ active, counts, onPick }: Props) {
             d={MARK_PATH}
           />
         </svg>
-        Power BD
+        <span className="pb-sidebar__name">Power BD</span>
+        {onToggle ? (
+          <button
+            type="button"
+            className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon pb-sidebar__toggle"
+            aria-label={sidebarToggleLabel(state)}
+            aria-expanded={!rail}
+            title={`${sidebarToggleLabel(state)} (Ctrl+\\)`}
+            onClick={onToggle}
+          >
+            <Icon name="sidebar" />
+          </button>
+        ) : null}
       </div>
       <nav className="pb-nav">
         {PLACES.filter((p) => p.id !== "agent" && p.id !== "settings").map((p) =>

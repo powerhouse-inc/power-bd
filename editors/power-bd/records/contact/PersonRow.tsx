@@ -48,13 +48,13 @@ export function PersonRow({
           {open ? "Done" : "Edit"}
         </button>
         <button
-          className="pb-btn pb-btn--ghost pb-btn--sm"
+          className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon"
+          aria-label={`Remove ${person.name}`}
           onClick={() =>
             run.run((e) => send(actions.removePerson({ id: person.id }), e))
           }
         >
           <Icon name="trash" />
-          Remove
         </button>
       </div>
       {open && (

@@ -130,7 +130,7 @@ export function LeadsBoard({
                   <div className="pb-card__title">
                     {s.name || "Untitled lead"}
                   </div>
-                  <div className="pb-card__row">
+                  <div className="pb-card__row pb-card__row--wrap">
                     <NextStep next={next} inCard />
                   </div>
                   {badge ? (

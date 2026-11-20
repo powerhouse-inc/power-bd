@@ -6,6 +6,8 @@
 
 /* ---- Base ------------------------------------------------------------------ */
 .pb-root {
+  /* A long word or address breaks where it stands instead of widening what holds it. */
+  overflow-wrap: break-word;
   font-family: var(--pb-font-sans);
   font-size: var(--pb-fs-md);
   line-height: var(--pb-lh-normal);
@@ -211,10 +213,14 @@
 .pb-input.is-invalid { box-shadow: inset 0 0 0 1px var(--pb-red-text); }
 .pb-textarea { height: auto; min-height: 88px; padding: 8px 10px; line-height: var(--pb-lh-normal); resize: vertical; }
 .pb-select { justify-content: space-between; cursor: pointer; text-align: left; }
+/* A native select is as wide as its longest choice: it is held to its container and cut with an ellipsis. */
+select.pb-select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+/* Never wider than its row, nor than 320px: a native select is as wide as its longest choice, and a choice may be a whole question. */
+.pb-select--inline,
+select.pb-select--inline { width: auto; flex: 0 1 auto; min-width: 0; max-width: min(100%, 320px); text-overflow: ellipsis; }
 .pb-select__value { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .pb-select > .pb-icon:last-child { color: var(--pb-icon); }
 /* sizes to its content when placed in a row beside other controls */
-.pb-select--inline { width: auto; flex: none; }
 .pb-input-wrap { position: relative; display: flex; align-items: center; }
 .pb-input-wrap > .pb-icon { position: absolute; left: 10px; color: var(--pb-icon); pointer-events: none; }
 .pb-input-wrap > .pb-input { padding-left: 32px; }
@@ -292,6 +298,8 @@
   vertical-align: middle;
 }
 .pb-tag .pb-icon { width: 12px; height: 12px; vertical-align: 0; }
+/* A tag is a whole word: beside long text it keeps its width and the text wraps. It is cut only when wider than its container. */
+.pb-tag { flex-shrink: 0; }
 .pb-tag--default { background: var(--pb-bg-pressed); color: var(--pb-text); }
 .pb-tag--gray { background: var(--pb-gray-tag); color: var(--pb-gray-tag-text); }
 .pb-tag--brown { background: var(--pb-brown-tag); color: var(--pb-brown-tag-text); }
@@ -394,6 +402,10 @@
   color: var(--pb-text-secondary);
 }
 .pb-prop__key .pb-icon { color: var(--pb-icon); }
+/* Fields in a value share its line, as in a row; a sized one (`.pb-w-*`) keeps its width. */
+.pb-prop__value > .pb-input:not([class*="pb-w-"]) { flex: 1 1 180px; width: auto; min-width: 0; }
+/* Beside a tall value the label stays on the value's first line. */
+.pb-prop__key { align-self: start; }
 .pb-prop__value {
   display: flex;
   align-items: center;
@@ -442,7 +454,7 @@
 .pb-table__title .pb-icon { margin-right: 6px; color: var(--pb-icon); }
 .pb-table__num,
 .pb-table th.pb-table__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pb-table__sub { display: block; font-size: var(--pb-fs-xs); color: var(--pb-text-secondary); }
+.pb-table__sub { display: block; font-size: var(--pb-fs-xs); color: var(--pb-text-secondary); overflow-wrap: anywhere; }
 .pb-table--compact td { height: 30px; padding-top: 3px; padding-bottom: 3px; }
 .pb-table-foot { display: flex; gap: 16px; padding: 8px; color: var(--pb-text-secondary); font-size: var(--pb-fs-sm); }
 
@@ -582,6 +594,9 @@
   font-weight: var(--pb-fw-medium);
   cursor: pointer;
 }
+/* A filter is never wider than its toolbar, and a long choice in it is cut. */
+.pb-filter { min-width: 0; max-width: 100%; }
+.pb-filter select { min-width: 0; max-width: 220px; text-overflow: ellipsis; }
 .pb-filter--off { background: none; color: var(--pb-text-secondary); box-shadow: inset 0 0 0 1px var(--pb-border-strong); }
 .pb-filter--off:hover { background: var(--pb-bg-hover); }
 .pb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; margin-bottom: 12px; border-bottom: 1px solid var(--pb-border); }
@@ -608,10 +623,23 @@
   padding: 0 8px;
   border-radius: var(--pb-r-md);
   font-weight: var(--pb-fw-semibold);
-  cursor: pointer;
 }
-.pb-sidebar__brand:hover { background: var(--pb-bg-hover); }
-.pb-sidebar__brand .pb-icon { margin-left: auto; color: var(--pb-icon); }
+.pb-sidebar__toggle { margin-left: auto; color: var(--pb-icon); }
+/* ---- The sidebar collapsed to a rail -------------------------------------- */
+/* Icons only, each named in its tooltip; the toggle at the top brings the names back. ⌘\ or Ctrl+\ does the same. */
+.pb-app { transition: grid-template-columns var(--pb-dur) var(--pb-ease); }
+@media (min-width: 761px) {
+  .pb-app--rail { grid-template-columns: var(--pb-rail-w) minmax(0, 1fr); }
+  .pb-app--chat.pb-app--rail { grid-template-columns: var(--pb-rail-w) minmax(0, 1fr) 400px; }
+}
+.pb-sidebar--rail { overflow-x: hidden; }
+.pb-sidebar--rail .pb-sidebar__brand { justify-content: center; padding: 0; }
+.pb-sidebar--rail .pb-brand__mark,
+.pb-sidebar--rail .pb-sidebar__name,
+.pb-sidebar--rail .pb-nav__item > .pb-truncate,
+.pb-sidebar--rail .pb-nav__count { display: none; }
+.pb-sidebar--rail .pb-sidebar__toggle { margin: 0; }
+.pb-sidebar--rail .pb-nav__item { justify-content: center; padding: 0; }
 .pb-nav { display: grid; gap: 1px; }
 .pb-nav__item {
   display: flex;
@@ -671,7 +699,8 @@
 
 /* ---- Sections, lists and stats -------------------------------------------- */
 /* A section stretched by its row keeps its content at the top, so headings side by side line up. */
-.pb-section { display: grid; gap: 8px; margin-top: 30px; align-content: start; }
+/* One column that never grows past the page: long content wraps or scrolls inside the section. */
+.pb-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 30px; align-content: start; }
 .pb-section__head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .pb-section__title { display: flex; align-items: center; gap: 8px; font-size: var(--pb-fs-lg); font-weight: var(--pb-fw-semibold); }
 .pb-section__head .pb-btn-group,
@@ -682,14 +711,15 @@
 .pb-explain { display: grid; gap: var(--pb-s-1); justify-items: start; }
 .pb-explain__text { max-width: 68ch; margin: 0; padding-left: 26px; color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); line-height: 1.5; }
 .pb-divider { height: 1px; margin: 16px 0; border: 0; background: var(--pb-border); }
-.pb-list { display: grid; }
+.pb-list { display: grid; grid-template-columns: minmax(0, 1fr); }
 .pb-list__item { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 8px; border-radius: var(--pb-r-md); cursor: pointer; }
 .pb-list__item:hover { background: var(--pb-bg-hover); }
 .pb-list__lead { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: var(--pb-r-md); background: var(--pb-bg-hover); color: var(--pb-text-secondary); }
-.pb-list__main { display: grid; flex: 1; min-width: 0; }
+.pb-list__main { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
 .pb-list__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--pb-fw-medium); }
 .pb-list__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); }
-.pb-list__end { display: flex; align-items: center; gap: 8px; flex: none; }
+/* The end of a row never takes more than half of it: the title keeps its room. */
+.pb-list__end { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; max-width: 50%; }
 .pb-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .pb-stat { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--pb-r-lg); box-shadow: inset 0 0 0 1px var(--pb-border); }
 .pb-stat__label { display: flex; align-items: center; gap: 6px; color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); }
@@ -848,7 +878,9 @@
 
 /* ---- Layout helpers -------------------------------------------------------- */
 .pb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pb-stack { display: grid; align-content: start; gap: 8px; }
+/* A field in a row shares the line: it takes the room left, and wraps only under 180px. A sized field (`.pb-w-*`) keeps its width. */
+.pb-row > .pb-input:not([class*="pb-w-"]) { flex: 1 1 180px; width: auto; min-width: 0; }
+.pb-stack { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; }
 .pb-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 
 /* ---- Small screens and motion --------------------------------------------- */
@@ -1001,8 +1033,8 @@
   background: var(--pb-bg-subtle);
 }
 .pb-next--blocked .pb-next__label { color: var(--pb-orange-text); }
-.pb-next__label { flex: none; color: var(--pb-text-tertiary); font-size: 11px; font-weight: var(--pb-fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
-.pb-next__main { display: grid; flex: 1; min-width: 0; }
+.pb-next__label { flex: none; color: var(--pb-text-tertiary); font-size: var(--pb-fs-xs); font-weight: var(--pb-fw-medium); }
+.pb-next__main { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-width: 0; }
 .pb-next__what { font-weight: var(--pb-fw-semibold); }
 .pb-next__why { color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); }
 /* Prerequisites, shown before the choice they inform. */
@@ -1052,7 +1084,9 @@
   transition: stroke-dasharray var(--pb-dur-slow) var(--pb-ease-out);
 }
 .pb-ring--warn .pb-ring__value { stroke: var(--pb-orange-text); }
-.pb-readiness { display: inline-flex; align-items: center; gap: 10px; }
+.pb-readiness { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.pb-readiness > .pb-ring { flex: none; }
+.pb-section__head > .pb-btn { flex: none; }
 .pb-readiness__main { display: grid; line-height: 1.3; }
 .pb-readiness__main small { color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); }
 /* A small, honest reward: a ring that expands once from what was just achieved. */
@@ -1123,6 +1157,9 @@
 .pb-dimmed { opacity: 0.75; }
 /* The title row of a page: title, spacer, action. */
 .pb-page__head--row { display: flex; align-items: center; gap: var(--pb-s-2-5); }
+/* A long title wraps; the icon, the status and the actions beside it keep their size. */
+.pb-page__head--row > .pb-page__title { min-width: 0; }
+.pb-page__head--row > :not(.pb-page__title) { flex: none; }
 /* A card's own heading inside a form card. */
 .pb-card__heading { margin: 0; flex: 1; font-size: var(--pb-fs-md); }
 /* A bulleted list set close to its label. */
@@ -1242,6 +1279,9 @@
 .pb-card__kind > .pb-avatar { margin-left: auto; }
 .pb-card__row > .pb-icon { flex: none; color: var(--pb-icon); }
 .pb-card__row > .pb-card__date { flex: none; overflow: visible; }
+/* A name beside a long date: the name keeps room to be read, and the date drops to its own line when both don't fit. */
+.pb-card__row--wrap { flex-wrap: wrap; row-gap: 0; }
+.pb-card__row--wrap > .pb-card__label { flex: 1 1 12ch; min-width: 12ch; }
 .pb-card__value { margin-left: auto; font-size: var(--pb-fs-sm); font-weight: var(--pb-fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* The last line: what slips, and when the record last changed, opposite. */
 .pb-card__end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-s-0-5) var(--pb-s-2); }
@@ -1355,7 +1395,7 @@
 .pb-guide__progress .pb-ring[data-done="5"] { --pb-ring: 100; }
 .pb-guide > .pb-steps { padding: 0 var(--pb-s-2-5) var(--pb-s-2-5); }
 .pb-guide__panel { display: grid; gap: var(--pb-s-3-5); padding: var(--pb-s-4); border-top: 1px solid var(--pb-border); }
-.pb-guide__step { color: var(--pb-text-tertiary); font-size: 11px; font-weight: var(--pb-fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+.pb-guide__step { color: var(--pb-text-tertiary); font-size: var(--pb-fs-xs); font-weight: var(--pb-fw-medium); }
 .pb-guide__what { margin: 0; font-size: var(--pb-fs-xl); font-weight: var(--pb-fw-semibold); line-height: 1.3; }
 .pb-guide__why { max-width: 640px; margin: var(--pb-s-1) 0 0; color: var(--pb-text-secondary); }
 .pb-guide__form { display: grid; gap: var(--pb-s-3); max-width: 640px; }
@@ -1392,7 +1432,7 @@
   border-radius: var(--pb-r-lg);
   text-align: left;
 }
-.pb-empty__eg-label { color: var(--pb-text-tertiary); font-size: 11px; font-weight: var(--pb-fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+.pb-empty__eg-label { color: var(--pb-text-tertiary); font-size: var(--pb-fs-xs); font-weight: var(--pb-fw-medium); }
 .pb-empty__eg-title { color: var(--pb-text); font-weight: var(--pb-fw-medium); }
 .pb-empty__eg-detail { color: var(--pb-text-secondary); font-size: var(--pb-fs-sm); }
 .pb-empty--start .pb-btn { margin-top: var(--pb-s-3); }
@@ -1632,7 +1672,7 @@
 .pb-findings__toggle { display: inline-flex; align-items: center; gap: var(--pb-s-1); margin-left: auto; color: var(--pb-text); opacity: 0.7; font-size: var(--pb-fs-xs); font-weight: var(--pb-fw-regular); }
 .pb-findings__toggle .pb-icon { width: 14px; height: 14px; transition: transform var(--pb-dur) var(--pb-ease); }
 .pb-findings[open] .pb-findings__toggle .pb-icon { transform: rotate(180deg); }
-.pb-findings__list { display: grid; gap: 1px; margin: 0; padding: 0 var(--pb-s-1-5) var(--pb-s-1-5); list-style: none; }
+.pb-findings__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; margin: 0; padding: 0 var(--pb-s-1-5) var(--pb-s-1-5); list-style: none; }
 .pb-finding { display: flex; align-items: baseline; gap: var(--pb-s-3); width: 100%; padding: var(--pb-s-1-5) var(--pb-s-2) var(--pb-s-1-5) 34px; border: 0; border-radius: var(--pb-r-sm); background: none; color: var(--pb-text); font: inherit; text-align: left; }
 button.pb-finding { cursor: pointer; }
 button.pb-finding:hover { background: var(--pb-bg-hover); }
@@ -1846,7 +1886,12 @@ dialog.pb-palette::backdrop { background: var(--pb-backdrop, rgba(14, 14, 13, 0.
 .pb-note { cursor: default; }
 .pb-note:hover { background: transparent; }
 .pb-note__title { display: inline-flex; align-items: center; gap: var(--pb-s-1); max-width: 100%; min-width: 0; color: var(--pb-text); text-decoration: none; }
-.pb-note__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A note's title is a sentence: it wraps instead of being cut. */
+.pb-note__text { overflow-wrap: anywhere; }
+.pb-note .pb-list__title { overflow: visible; white-space: normal; }
+.pb-note .pb-list__sub:not(.pb-note__why) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.pb-note { align-items: flex-start; }
+.pb-note .pb-note__why { white-space: normal; }
 .pb-note__title:hover .pb-note__text { text-decoration: underline; text-decoration-color: var(--pb-text-tertiary); text-underline-offset: 2px; }
 .pb-note__title:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 2px; border-radius: var(--pb-r-xs); }
 /* Says the link leaves Power BD for the vault. */
@@ -2172,7 +2217,7 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
    stages, and the day under the pointer says what a drop does.
    ============================================================================= */
 .pb-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--pb-border); border-left: 1px solid var(--pb-border); border-radius: var(--pb-r-md); }
-.pb-cal__wd { padding: var(--pb-s-1-5) var(--pb-s-2); border-right: 1px solid var(--pb-border); border-bottom: 1px solid var(--pb-border); color: var(--pb-text-tertiary); font-size: var(--pb-fs-xs); font-weight: var(--pb-fw-medium); text-transform: uppercase; letter-spacing: 0.02em; }
+.pb-cal__wd { padding: var(--pb-s-1-5) var(--pb-s-2); border-right: 1px solid var(--pb-border); border-bottom: 1px solid var(--pb-border); color: var(--pb-text-tertiary); font-size: var(--pb-fs-xs); font-weight: var(--pb-fw-medium); }
 .pb-cal__day { position: relative; display: grid; grid-auto-rows: max-content; gap: var(--pb-s-0-5); min-width: 0; min-height: 116px; padding: var(--pb-s-1) var(--pb-s-1) var(--pb-s-1-5); border-right: 1px solid var(--pb-border); border-bottom: 1px solid var(--pb-border); transition: background var(--pb-dur) var(--pb-ease); }
 .pb-cal--week .pb-cal__day { min-height: 420px; }
 .pb-cal__day.is-outside { background: var(--pb-bg-hover); }
@@ -2264,7 +2309,7 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-funnel__row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 48px; align-items: center; gap: var(--pb-s-3); min-height: 26px; }
 .pb-funnel__label { color: var(--pb-text); font-size: var(--pb-fs-sm); }
 .pb-funnel__track { height: 16px; overflow: hidden; border-radius: var(--pb-r-sm); background: var(--pb-bg-hover); }
-.pb-funnel__fill { display: block; height: 100%; min-width: 2px; border-radius: var(--pb-r-sm); background: var(--pb-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pb-accent) 35%, transparent); }
+.pb-funnel__fill { display: block; height: 100%; border-radius: var(--pb-r-sm); background: var(--pb-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pb-accent) 35%, transparent); }
 .pb-funnel__fill--won { background: var(--pb-green-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pb-green-text) 35%, transparent); }
 .pb-funnel__count { color: var(--pb-text); font-size: var(--pb-fs-sm); font-variant-numeric: tabular-nums; text-align: right; }
 /* The share that went on, between two rows, under the bars. */
@@ -2379,3 +2424,51 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-goal__bar.is-met .pb-goal__fill { background: var(--pb-green-text); }
 .pb-forecast__missing { display: grid; gap: var(--pb-s-0-5); margin: 0; padding-left: var(--pb-s-4); color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); }
 
+
+/* ---- Conditions ("Can we apply?") ------------------------------------------ */
+/* Each condition is a row: its state first, then the full text, where it says so and what it relies on. */
+.pb-conds { container-type: inline-size; display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--pb-border); }
+.pb-cond { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: var(--pb-s-3); align-items: start; padding: var(--pb-s-2-5, 10px) var(--pb-s-1); border-bottom: 1px solid var(--pb-border); }
+.pb-cond > .pb-tag { justify-self: start; margin-top: 1px; }
+.pb-cond__main { display: grid; gap: var(--pb-s-1); min-width: 0; }
+.pb-cond__text { margin: 0; line-height: var(--pb-lh-normal); overflow-wrap: anywhere; }
+.pb-cond__meta { margin: 0; color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); overflow-wrap: anywhere; }
+.pb-cond__relies { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-s-1-5); min-width: 0; margin-top: 2px; }
+.pb-cond__label { color: var(--pb-text-tertiary); font-size: var(--pb-fs-xs); }
+.pb-cond__remove { opacity: 0; transition: opacity var(--pb-dur-fast) var(--pb-ease); }
+.pb-cond:hover .pb-cond__remove,
+.pb-cond:focus-within .pb-cond__remove { opacity: 1; }
+@media (hover: none) { .pb-cond__remove { opacity: 1; } }
+@container (max-width: 560px) { .pb-cond { grid-template-columns: minmax(0, 1fr) auto; } .pb-cond > .pb-tag { grid-column: 1 / -1; } }
+/* A tag that is also the control changing it. */
+.pb-tag--pick { position: relative; padding: 0; overflow: visible; }
+.pb-tag__select { appearance: none; field-sizing: content; height: 100%; max-width: 100%; padding: 0 20px 0 6px; border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; cursor: pointer; outline: none; }
+.pb-tag__select:focus-visible { box-shadow: 0 0 0 3px var(--pb-focus); }
+.pb-tag__select option { background: var(--pb-bg-elevated); color: var(--pb-text); }
+.pb-tag--pick > .pb-icon { position: absolute; right: 5px; pointer-events: none; }
+/* A select that reads as an offer, not a field: for an optional addition inside a row. */
+.pb-select--quiet { field-sizing: content; height: 26px; max-width: 240px; padding: 0 6px; background: transparent; box-shadow: none; color: var(--pb-text-secondary); font-size: var(--pb-fs-sm); text-overflow: ellipsis; }
+.pb-select--quiet:hover { background: var(--pb-bg-hover); color: var(--pb-text); }
+.pb-select--quiet option { background: var(--pb-bg-elevated); color: var(--pb-text); }
+
+/* ---- Property rows: the small parts an organisation's page needs ----------- */
+/* A tag that can be taken off: its × sits inside it, quiet until pointed at. */
+.pb-tag--removable { gap: 2px; padding-right: 2px; overflow: visible; }
+.pb-tag__remove { display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--pb-r-xs); background: none; color: inherit; opacity: 0.6; cursor: pointer; }
+.pb-tag__remove:hover { background: var(--pb-bg-hover); opacity: 1; }
+.pb-tag__remove:focus-visible { outline: 2px solid var(--pb-accent); opacity: 1; }
+.pb-tag__remove .pb-icon { width: 12px; height: 12px; }
+/* An input that reads as an offer ("Add a tag") until it is used. */
+.pb-input--offer { height: 26px; background: transparent; box-shadow: none; color: var(--pb-text-secondary); font-size: var(--pb-fs-sm); }
+.pb-input--offer:hover { background: var(--pb-bg-hover); }
+.pb-input--offer:focus { background: var(--pb-bg-input); color: var(--pb-text); }
+/* A note that starts as two lines and grows as it is written. */
+.pb-textarea--short { min-height: 56px; field-sizing: content; }
+.pb-w-200 { width: 200px; }
+
+/* ---- A page title that is edited in place ----------------------------------- */
+/* Reads as the title until pointed at or focused; wraps like one, however long the question. */
+.pb-title-input { flex: 1 1 0; min-width: 0; margin: 0 -8px; padding: 2px 8px; border: 0; border-radius: var(--pb-r-md); background: transparent; color: var(--pb-text); font-family: inherit; resize: none; outline: none; field-sizing: content; overflow: hidden; }
+.pb-title-input::placeholder { color: var(--pb-text-tertiary); }
+.pb-title-input:hover { background: var(--pb-bg-hover); }
+.pb-title-input:focus { background: var(--pb-bg-input); box-shadow: inset 0 0 0 1px var(--pb-accent), 0 0 0 3px var(--pb-focus); }

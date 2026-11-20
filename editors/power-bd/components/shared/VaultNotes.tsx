@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { VaultNote } from "../../kit/vault/index.js";
 import { Icon } from "../Icon.js";
 import { VaultNoteRow } from "../vault/VaultNoteLink.js";
@@ -12,7 +13,8 @@ export type { VaultNote };
  * searching the vault named in Settings, or by typing its id and title when
  * search can't run (`VaultNotePicker`). The refreshed title is never written
  * back: `onAdd` gets the title the note has when it is picked. `error` is the
- * reducer's message and shows beside the picker.
+ * reducer's message and shows beside the picker. A `single` field holds one
+ * note: once it has one, the search folds away behind "Change".
  */
 export function VaultNotes({
   label,
@@ -21,6 +23,7 @@ export function VaultNotes({
   onRemove,
   error,
   disabled,
+  single,
 }: {
   label: string;
   notes: readonly VaultNote[];
@@ -29,7 +32,10 @@ export function VaultNotes({
   onRemove: (id: string) => void;
   error?: string | null;
   disabled?: boolean;
+  single?: boolean;
 }) {
+  const [changing, setChanging] = useState(false);
+  const folded = single && notes.length > 0 && !changing;
   return (
     <div className="pb-field">
       <span className="pb-field__label">{label}</span>
@@ -40,6 +46,19 @@ export function VaultNotes({
               key={n.id}
               note={n}
               end={
+                <>
+                {disabled ? null : (
+                <>
+                {single && !changing ? (
+                  <button
+                    type="button"
+                    className="pb-btn pb-btn--ghost pb-btn--sm"
+                    disabled={disabled}
+                    onClick={() => setChanging(true)}
+                  >
+                    Change
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="pb-btn pb-btn--ghost pb-btn--icon pb-btn--sm"
@@ -49,20 +68,29 @@ export function VaultNotes({
                 >
                   <Icon name="close" />
                 </button>
+                </>
+                )}
+                </>
               }
             />
           ))}
         </div>
       )}
-      <VaultNotePicker
-        label={label}
-        linked={notes.map((n) => n.id)}
-        disabled={disabled}
-        onPick={(note, clear) => {
-          onAdd(note, clear);
-          if (onAdd.length < 2) clear();
-        }}
-      />
+      {folded || disabled ? null : (
+        <VaultNotePicker
+          label={label}
+          linked={notes.map((n) => n.id)}
+          disabled={disabled}
+          onPick={(note, clear) => {
+            const done = () => {
+              clear();
+              setChanging(false);
+            };
+            onAdd(note, done);
+            if (onAdd.length < 2) done();
+          }}
+        />
+      )}
       {error && (
         <span className="pb-field__error" role="alert">
           <Icon name="alert-circle" />

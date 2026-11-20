@@ -17,7 +17,11 @@ const openTitle = (view: LinkView, note: VaultNote) =>
  * opened. While the vault is asked, a placeholder keeps the line's place, so
  * the row does not jump when the answer comes.
  */
-function subLine(view: LinkView, why: string | null): ReactNode {
+function subLine(
+  view: LinkView,
+  why: string | null,
+  kind?: string,
+): ReactNode {
   if (view.state === "loading")
     return <span className="pb-skeleton pb-note__wait" aria-hidden="true" />;
   if (view.state === "unavailable")
@@ -27,7 +31,8 @@ function subLine(view: LinkView, why: string | null): ReactNode {
         Unavailable · {view.why}
       </span>
     );
-  const text = why ?? [view.kind, view.description].filter(Boolean).join(" · ");
+  const text =
+    why ?? [kind ?? view.kind, view.description].filter(Boolean).join(" · ");
   return text ? <span className="pb-list__sub">{text}</span> : null;
 }
 
@@ -35,13 +40,16 @@ function subLine(view: LinkView, why: string | null): ReactNode {
  * A linked note as a list row (`.pb-note`): the vault's title today, as a link
  * that opens the note in the vault app; the title it was linked with while
  * the vault is asked; or unavailable, with why. `end` holds the row's own
- * controls.
+ * controls. `kind` is the link's own label (Research, Comparable…), shown
+ * in place of the vault's kind.
  */
 export function VaultNoteRow({
   note,
+  kind,
   end,
 }: {
   note: VaultNote;
+  kind?: string;
   end?: ReactNode;
 }) {
   const { view, link, why } = useVaultLink(note);
@@ -70,7 +78,7 @@ export function VaultNoteRow({
         ) : (
           <span className="pb-list__title">{view.title}</span>
         )}
-        {subLine(view, why)}
+        {subLine(view, why, kind)}
       </div>
       {end && <div className="pb-list__end">{end}</div>}
     </div>

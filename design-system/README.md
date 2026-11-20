@@ -57,6 +57,22 @@ Light is the default. Dark applies under Connect's `.dark` class on the root ele
 - **People-only actions** (approving or marking a message sent, approving positioning, answering a decision, go or no-go, marking a submission) carry the `people-only` mark (`.pb-btn__people`).
 - **Confidential items** always carry the `lock` icon and the purple callout.
 - **Contrast.** Body and secondary text, links and button labels meet WCAG AA (4.5:1) in both themes. Keep it that way when changing a token.
+- **Content of any length.** Titles, conditions, sources and questions are written by people and by the agent, and can be a paragraph or a web address. Nothing they write may widen a page or squeeze its neighbour (`kit/layout-rules.test.ts` checks the first four):
+  - **A stack is one bounded column.** `.pb-section`, `.pb-stack`, `.pb-list` and every other one-column grid sets `grid-template-columns: minmax(0, 1fr)`. A grid without it grows to its longest word.
+  - **Tables hold short values only**, and every `.pb-table` sits in a `.pb-table-wrap`. Sentences do not go in a cell: use rows (`.pb-conds`, `.pb-list`), with the text on the full width and its details on a quiet line under it.
+  - **A select is never wider than its row.** A native select is as wide as its longest choice. `.pb-select` is held to its container, `.pb-select--inline` to 320px.
+  - **A tag is never squeezed.** `.pb-tag` does not shrink: beside a long title the title wraps and the tag stays whole.
+  - **A name beside a long date keeps its room.** On a card, `.pb-card__row--wrap` lets the date drop to its own line instead of squeezing the name away.
+  - **Long words break.** `.pb-root` sets `overflow-wrap: break-word`.
+  - **A field in a row shares the line.** `.pb-row > .pb-input` takes the room left; give it `.pb-w-*` for a fixed width.
+  - **A web address is a short link** (`sourceView` in `kit/funding`): no scheme, cut after 48 characters, the full address behind it.
+  - **One control per value.** A state that can be changed is a tag that is also its select (`.pb-tag--pick`), not a tag beside a select. An optional addition is a quiet offer (`.pb-select--quiet`).
+  - **A field that holds one note folds its search away** once a note is chosen (`VaultNotes single`), behind "Change".
+  - **A record page is icon, title, status, then property rows** (`.pb-props`, `PropInput`): never a grid of labelled boxes. A title that can change is edited in place (`.pb-title-input`).
+  - **A form opens when asked.** A section shows its records; the fields to add one open from the action in its head.
+  - **Check with the longest content.** Before a screen is done, fill it with a three-line sentence, a 100-character address and a question-long choice, at 1440px and 820px. The page must not scroll sideways.
+- **Small labels are sentence case.** No tracked all-caps labels ("Next", not "NEXT").
+- **Dates in words.** Show "Thu 19 Nov" (`fmtDayIn`, `fmtInstant`), never a stored "2026-11-19".
 - **Invented data only** in the showcase (K1): no real organisations, people or assessments.
 
 ## Six minds

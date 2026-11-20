@@ -4,7 +4,7 @@ import type { ReferenceKind } from "document-models/lead";
 import { ErrorLine } from "../ErrorLine.js";
 import { generateId } from "document-model";
 import { Icon } from "../../Icon.js";
-import { VaultNoteChip } from "../../vault/VaultNoteLink.js";
+import { VaultNoteRow } from "../../vault/VaultNoteLink.js";
 import { VaultNotePicker } from "../../vault/VaultNotePicker.js";
 import { Section, useRun, type OnErrors } from "./common.js";
 
@@ -99,25 +99,28 @@ export function ReferencesSection({
       {items.length === 0 ? (
         <p className="pb-faint pb-small">No notes linked yet.</p>
       ) : null}
-      <div className="pb-row">
-        {items.map((r) => (
-          <VaultNoteChip
-            key={r.id}
-            note={{ id: r.documentId, title: r.title }}
-            kind={
-              REFERENCE_KINDS.find((k) => k.value === r.kind)?.label ?? r.kind
-            }
-          >
-            <button
-              className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon"
-              aria-label={`Unlink ${r.title}`}
-              onClick={() => run((onErrors) => onRemove(r.id, onErrors))}
-            >
-              <Icon name="close" />
-            </button>
-          </VaultNoteChip>
-        ))}
-      </div>
+      {items.length > 0 ? (
+        <div className="pb-list">
+          {items.map((r) => (
+            <VaultNoteRow
+              key={r.id}
+              note={{ id: r.documentId, title: r.title }}
+              kind={
+                REFERENCE_KINDS.find((k) => k.value === r.kind)?.label ?? r.kind
+              }
+              end={
+                <button
+                  className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon"
+                  aria-label={`Unlink ${r.title}`}
+                  onClick={() => run((onErrors) => onRemove(r.id, onErrors))}
+                >
+                  <Icon name="close" />
+                </button>
+              }
+            />
+          ))}
+        </div>
+      ) : null}
     </Section>
   );
 }

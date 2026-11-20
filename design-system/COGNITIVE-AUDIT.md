@@ -1567,3 +1567,66 @@ Asked on 2026-11-18, with a screenshot: "also the reports section, improve the d
 - **Language:** "Shows once 3 have closed" instead of "Too few".
 - **Decision:** the explanation sits where the blank is; caveats fold away.
 - **Emotion:** an early pipeline looks early, with a clear point when figures appear.
+
+### The funding opportunity page, and content of any length (built, `records/opportunity/`, `components/shared/relationship/ReferencesSection.tsx`)
+
+Asked on 2026-11-20, with two screenshots of a populated funding opportunity: "Can we apply?" and "Linked notes" ran past the window, so the page scrolled sideways, and the condition column was so narrow that each condition stood as a tower of single words. Then: check the other editors for the same faults, and write the lessons into the design system.
+
+The cause was not one screen. A section was a grid whose only column grew to its longest content, so one long chip widened the whole page. The conditions were a five-column table holding sentences, a select as wide as its longest decision, and a web address that could not break.
+
+**1. Checkpoints.** *Vision:* the condition's state leads each row as a coloured tag, so "what is not met" is found by scanning one edge; the condition itself reads as a sentence on the full width. *Wayfinding:* every section keeps its action at the end of its head, inside the window; the forms to set a limit and add a partner open from that action, as in every other section. *Memory:* a checklist of requirements with a status each, as grant portals show them. *Language:* "Relies on", "Relies on a decision…", "checked 2026-11-19"; a source reads as `host/path`, not a raw address. *Decision:* one control per value: the tag is the select, where a tag and a select used to say the same thing twice; the optional decision is a quiet offer, so it does not ask to be filled. *Emotion:* a long, careful condition is shown whole: the page respects what was written instead of crushing it.
+
+**2. Concepts weighed:** A, task-oriented (only unmet conditions, the met ones folded away; hides what the go/no-go relies on); B, conventional (the table, made to scroll sideways inside its section; still a sliver column); C, immersive (a card per condition; eight cards push the dates off the screen). Chosen: rows, B's scannable alignment (state in a fixed first column) with A's restraint (one control, quiet extras), because the content is prose and prose needs width.
+
+**3. Implementation:** `.pb-conds` / `.pb-cond` (state, text, a meta line, what it relies on); `.pb-tag--pick` (a tag that is its own select); `.pb-select--quiet`; `sourceView` (kit) for the short link. Linked notes are `VaultNoteRow`s whose titles wrap. The rules that stop the fault everywhere are in the README under *Content of any length*, shown on the showcase, and checked by `kit/layout-rules.test.ts`: bounded stacks, wrapped tables, capped selects, breaking words, fields that share a row. Every record page was then filled with three-line sentences, 100-character addresses and question-long choices at 1440px and 820px; none scrolls sideways.
+
+**4. Mapping**
+
+- **Vision:** the state tag leads each row; the sentence has the width.
+- **Wayfinding:** section actions stay in the window; forms open from them.
+- **Memory:** a requirements checklist, as funders' portals show it.
+- **Language:** "Relies on"; a source as a short link.
+- **Decision:** one control per value; the optional choice is a quiet offer.
+- **Emotion:** long, careful text is shown whole.
+
+### Collapsing the sidebar (built, `components/Sidebar.tsx`, `kit/sidebar/`)
+
+Asked on 2026-11-20: "adding a minimize the sidebar so it can be closed and opened by the user". Long records, wide boards and the agent beside them all want the room the sidebar takes.
+
+**1. Checkpoints.** *Vision:* the rail keeps every place's icon where it was, so the eye finds Funding in the same spot, open or collapsed. *Wayfinding:* the active place stays highlighted in the rail; the toggle sits where the sidebar starts, at the top, and opens it again from the same spot. *Memory:* the toggle's icon and ⌘\ / Ctrl+\ are what the editors people know use. *Language:* "Collapse the sidebar", "Expand the sidebar"; each icon is named in its tooltip with its count, "Leads, 15". *Decision:* one control, no settings page; the choice is remembered in the browser. *Emotion:* nothing disappears: collapsing narrows the sidebar, it never hides the way out.
+
+**2. Concepts weighed:** A, task-oriented (hide the sidebar completely, a button in the top bar brings it back; one more click to change place); B, conventional (a rail of icons, as in Linear, Slack and VS Code); C, immersive (the sidebar slides over the page on hover; jumpy, and hard to use with a keyboard). Chosen: B, with A's single toggle and memory.
+
+**3. Implementation:** `.pb-sidebar--rail` and `.pb-app--rail` (`--pb-rail-w`, 52px); the grid's column animates as the answer to the person's action, and not at all with reduced motion. `kit/sidebar` holds the state, its memory and the shortcut. Below 760px the sidebar stays hidden, as before.
+
+**4. Mapping**
+
+- **Vision:** icons stay in place, open or collapsed.
+- **Wayfinding:** the active place stays marked; the toggle opens it again from the same spot.
+- **Memory:** ⌘\ / Ctrl+\ and the sidebar icon, as in familiar editors.
+- **Language:** "Collapse the sidebar", "Leads, 15".
+- **Decision:** one toggle, remembered.
+- **Emotion:** the way out never disappears.
+
+### The funding page, a second pass with the frontend-design skill (built, `records/opportunity/`, `components/shared/VaultNotes.tsx`)
+
+Asked on 2026-11-20 with the skill loaded. Within the design system's fixed palette and type, the pass looked at restraint and consistency: dates read "Thu 19 Nov" everywhere instead of "2026-11-19" beside "Wed 16 Dec"; Fit is one control (`.pb-tag--pick`) instead of a select and a tag saying "Good" twice; a field that holds one note (fit reasoning, programme, applying entity, an investor's thesis, a proposal's contracting entity) folds its search away once a note is chosen, behind "Change"; sources in steps and the attempt limit are short links like the conditions'; the round's details sit on one line. The small tracked capitals ("NEXT", the setup guide's step, "For example") are sentence case: all-caps labels read as template chrome.
+
+### Organisation, playbook, decision and proposal pages, brought in line (built, `records/contact/`, `views/playbook/`, `records/decision/`, `records/proposal/tabs/DetailsTab.tsx`)
+
+Asked on 2026-11-20, after a walkthrough of every place and record: "yes, do this four". Each page broke a rule the other record pages keep.
+
+**1. Checkpoints.** *Vision:* the organisation page opened as a wall of twelve empty boxes under four headings; it is now one block of property rows with icons, like a lead or a funding opportunity, so the filled values stand out. The playbook showed three open forms; it now shows what the team says, and nothing else. *Wayfinding:* every section's action sits at the end of its head ("Add a person", "Add positioning", "Add proof case", "Add a claim"); the playbook's empty state opens the same form. *Memory:* a record page looks like every other record page: icon, title, status, property rows. *Language:* "Context" names the decision's unlabelled box; "Not set" where a value is empty; a withdrawn decision that something still points at says so, with what to do. *Decision:* forms open when asked and close when done; a decision's question is edited where it is read. *Emotion:* empty is calm: a new organisation is a short page, not a questionnaire.
+
+**2. Concepts weighed:** A, task-oriented (show only filled values, everything else behind "Add details"; hides where to put a phone number); B, conventional (property rows as on the other records); C, immersive (a profile card with a logo and a map; nothing to fill it with). Chosen: B, with A's restraint for the forms that add things.
+
+**3. Implementation:** `PropInput` (an input in a property row that saves on leaving); `.pb-title-input` (a title edited in place, wrapping like a title); `.pb-tag--removable`, `.pb-input--offer`, `.pb-textarea--short`; fields in a property value share its line. The proposal's Details keep the wide page its tables need, with the rows capped at 760px, icons on the labels and the contracting entity as a row.
+
+**4. Mapping**
+
+- **Vision:** filled values stand out; empty forms are gone.
+- **Wayfinding:** each section's action is at the end of its head.
+- **Memory:** one record layout across the app.
+- **Language:** "Context", "Not set", and a plain sentence when a withdrawn decision is still relied on.
+- **Decision:** forms open when asked; the title is edited in place.
+- **Emotion:** a new record is a short, calm page.

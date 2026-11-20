@@ -8,6 +8,7 @@ import {
 import { setDriveIcon } from "@powerhousedao/shared/document-drive";
 import type { ReactNode } from "react";
 import { Suspense, useDeferredValue, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isSidebarShortcut, readSidebar, writeSidebar, type SidebarState } from "../kit/sidebar/index.js";
 import {
   isShortcut,
   placeOf,
@@ -199,6 +200,22 @@ export function Shell({
         setSetUpFailed(driveId);
       });
   }, [driveId, needsSetUp, backend, writable]);
+
+  // The sidebar collapses to a rail of icons and back; the choice is kept in this browser.
+  const [sidebar, setSidebar] = useState<SidebarState>(() =>
+    readSidebar(typeof window === "undefined" ? undefined : window.localStorage),
+  );
+  const toggleSidebar = () => setSidebar(flipSidebar);
+  const sidebarShape = { state: sidebar, onToggle: toggleSidebar };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isSidebarShortcut(e)) return;
+      e.preventDefault();
+      setSidebar(flipSidebar);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // ⌘K or Ctrl+K opens search from anywhere in the app, and closes it again.
   useEffect(() => {
@@ -454,16 +471,16 @@ export function Shell({
         <ChatHolder driveId={driveId}>
         <div className="pb-root pb-fill-height pb-fill-height--full">
           <Sprite />
-          <div className={besideOpen ? "pb-app pb-app--chat" : "pb-app"}>
+          <div className={`pb-app${besideOpen ? " pb-app--chat" : ""}${sidebar === "rail" ? " pb-app--rail" : ""}`}>
             <Suspense
               fallback={
-                <Sidebar active={place} counts={countsByPlace(nodes ?? [])} onPick={pick} />
+                <Sidebar active={place} counts={countsByPlace(nodes ?? [])} onPick={pick} {...sidebarShape} />
               }
             >
               {ready ? (
-                <CountedSidebar active={place} nodes={nodes ?? []} onPick={pick} />
+                <CountedSidebar active={place} nodes={nodes ?? []} onPick={pick} {...sidebarShape} />
               ) : (
-                <Sidebar active={place} counts={countsByPlace(nodes ?? [])} onPick={pick} />
+                <Sidebar active={place} counts={countsByPlace(nodes ?? [])} onPick={pick} {...sidebarShape} />
               )}
             </Suspense>
             <main className="pb-main">
@@ -514,17 +531,27 @@ export function Shell({
   );
 }
 
+/** The other sidebar state, kept for the next visit. */
+function flipSidebar(now: SidebarState): SidebarState {
+  const next = now === "rail" ? "open" : "rail";
+  writeSidebar(window.localStorage, next);
+  return next;
+}
+
 /** The sidebar once the records have loaded: the open proposals join its counts. */
 function CountedSidebar({
   active,
   nodes,
   onPick,
+  ...shape
 }: {
   active: PlaceId;
   nodes: Parameters<typeof countsByPlace>[0];
   onPick: (id: PlaceId) => void;
+  state: SidebarState;
+  onToggle: () => void;
 }) {
   const proposals = useProposalDocumentsInSelectedDrive() ?? [];
   const open = openProposalCount(proposals.map((d) => d.state.global.status));
-  return <Sidebar active={active} counts={countsByPlace(nodes, open)} onPick={onPick} />;
+  return <Sidebar active={active} counts={countsByPlace(nodes, open)} onPick={onPick} {...shape} />;
 }

@@ -11,6 +11,7 @@ import { Icon } from "../../components/Icon.js";
 import { PeopleMark } from "../../components/shared/PeopleMark.js";
 import {
   ErrorLine,
+  fmtDayIn,
   Section,
   useRun,
   type OnErrors,
@@ -19,7 +20,6 @@ import { enumValue } from "../../kit/enums.js";
 import { SUBMISSION_RESULTS, type Check } from "../../kit/funding/index.js";
 import { Checks } from "./Checks.js";
 
-const day = (iso: string) => iso.slice(0, 10);
 const RESULTS = VOCABULARY.submissionResult.map(
   (t) => [t.value, t.label, t.tone] as const,
 );
@@ -40,12 +40,14 @@ export type Sub = {
 /** Submissions and their outcomes. Marking one records that a person submitted. */
 export function SubmissionsSection({
   items,
+  ourZone,
   steps,
   checks,
   nameFor,
   onMark,
   onOutcome,
 }: {
+  ourZone: string;
   items: readonly Sub[];
   steps: readonly { id: string; label: string }[];
   checks: readonly Check[];
@@ -164,7 +166,7 @@ export function SubmissionsSection({
                       {stepLabel(s.stepId) ?? "Submission"}
                     </span>
                     <span className="pb-list__sub">
-                      Submitted {day(s.submittedAt)} by {nameFor(s.submittedBy)}
+                      Submitted {fmtDayIn(s.submittedAt, ourZone)} by {nameFor(s.submittedBy)}
                       {s.where ? ` on ${s.where}` : ""}
                       {s.outcome?.text ? ` · ${s.outcome.text}` : ""}
                     </span>
@@ -174,7 +176,7 @@ export function SubmissionsSection({
                       <>
                         <span className={`pb-tag pb-tag--${r[2]}`}>{r[1]}</span>
                         <span className="pb-faint pb-small">
-                          {day(s.outcome!.receivedAt)}
+                          {fmtDayIn(s.outcome!.receivedAt, ourZone)}
                         </span>
                       </>
                     ) : (

@@ -15,6 +15,16 @@ export function fmtDay(value: string): string {
   }).format(new Date(value));
 }
 
+/** "Thu 19 Nov" for an instant, on the day it was in the given time zone. */
+export function fmtDayIn(value: string, timeZone?: string | null): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: timeZone || "UTC",
+  }).format(new Date(value));
+}
+
 /** "Wed 18 Nov, 15:00 Europe/Berlin" for an instant shown in its own time zone. */
 export function fmtInstant(value: string, timeZone?: string | null): string {
   const tz = timeZone || "UTC";
