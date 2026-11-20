@@ -8,7 +8,8 @@ import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
 import { useTeam } from "../../components/shared/useTeam.js";
 import { Icon } from "../../components/Icon.js";
 import { recordTitle } from "../../kit/record-name/index.js";
-import { SHAREABLE, shareLine, shareList, sharesOf, type Share } from "../../kit/share/index.js";
+import { REPORTS_TYPE, SHAREABLE, shareLine, shareList, sharesOf, type Share } from "../../kit/share/index.js";
+import { useGoToPlace } from "../../components/PlaceContext.js";
 
 /**
  * Settings: every link that shows a record outside the team. Open ones first,
@@ -28,12 +29,14 @@ export function SharedLinks({
   const writable = useDriveWritable();
   const documents = useDriveDocuments() ?? [];
   const openRecord = useSetSelectedNode();
+  const goToPlace = useGoToPlace();
   const [error, setError] = useState<string | null>(null);
   const [showEnded, setShowEnded] = useState(false);
   const zone = state.timeZone ?? "UTC";
   const { open, ended } = shareList(sharesOf(state), now);
   const byName = (a: string) => team.nameFor(a) ?? undefined;
   const title = (s: Share) => {
+    if (s.documentType === REPORTS_TYPE) return "Reports";
     const doc = documents.find((d) => d.header.id === s.documentId);
     return doc ? (recordTitle(doc.header.documentType, doc.state) ?? doc.header.name) : null;
   };
@@ -51,7 +54,11 @@ export function SharedLinks({
         </span>
         <div className="pb-list__main">
           {name ? (
-            <button type="button" className="pb-link pb-list__title" onClick={() => openRecord(s.documentId)}>
+            <button
+              type="button"
+              className="pb-link pb-list__title"
+              onClick={() => (s.documentType === REPORTS_TYPE ? goToPlace("reports") : openRecord(s.documentId))}
+            >
               {name}
             </button>
           ) : (

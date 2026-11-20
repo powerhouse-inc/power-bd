@@ -17,6 +17,8 @@ export const SHAREABLE: Readonly<Record<string, string>> = {
   "powerbd/decision": "decision",
   "powerbd/investor-list": "investor list",
   "powerbd/playbook": "playbook",
+  // The Reports place, worked out from the space's leads; the link names the drive.
+  "powerbd/reports": "report",
 };
 
 export const isShareable = (documentType: string): boolean => Object.hasOwn(SHAREABLE, documentType);
@@ -136,7 +138,10 @@ export function shareWords(input: {
     title: share
       ? `Shared by link until ${day(share.expiresAt, input.zone)}${by ? `, by ${by}` : ""}`
       : `Share this ${noun} with someone outside the team`,
-    sees: `Anyone with the link can read everything in this ${noun} as it is now, without an account: its history, its people and its linked notes' titles too. They can't change it, and they see no other record.`,
+    sees:
+      input.documentType === "powerbd/reports"
+        ? "Anyone with the link can read the reports as they stand now, for every period, without an account: the names of leads and why they were lost or parked too. They can't change anything, and they see no record."
+        : `Anyone with the link can read everything in this ${noun} as it is now, without an account: its history, its people and its linked notes' titles too. They can't change it, and they see no other record.`,
     confidential: input.confidential
       ? `This ${noun} holds ${input.confidential} confidential ${input.confidential === 1 ? "item" : "items"}. Anyone with the link will see ${input.confidential === 1 ? "it" : "them"}.`
       : null,

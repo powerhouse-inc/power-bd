@@ -96,6 +96,8 @@ export const bdSettingsPreferencesOperations: BdSettingsPreferencesOperations =
           "powerbd/decision",
           "powerbd/investor-list",
           "powerbd/playbook",
+          // The Reports place, not a record: its link names the drive.
+          "powerbd/reports",
         ].includes(documentType)
       )
         throw new NotShareableError(

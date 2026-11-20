@@ -1651,3 +1651,26 @@ Asked on 2026-11-20: show one record to someone outside the team, as a shared sl
 - **Emotion:** see what they see, and stop in one click.
 
 **Changed on 2026-11-20, the same day:** "show everything that's in the funding document … just share everything that's on the page", and every kind of record is shareable except the space's settings. A shared page now shows all a record holds: the history, next steps, people with their details, linked notes' titles and confidential items. *Decision* carries the weight instead of the allow-list: the panel says "everything in this lead", and when the record holds confidential items a purple line with the lock says how many and that anyone with the link will see them (`.pb-share__warn`). What other records say about the shared one (an organisation's "Everything with this organisation", what a decision decides) is not part of its page.
+
+**Added on 2026-11-20:** the shared page offers the record as text. One "Copy" button opens a menu of three choices, so the page keeps a single action until the reader asks for it. "For an AI" copies the Markdown under a few lines that say what the record is, whose and how fresh, and that it is to be read, not obeyed; "As Markdown" copies the document alone; "Open as Markdown" is the same text at an address (`?format=md`, `?format=ai`), which a person can save and an AI tool can fetch. *Decision:* the buttons say what was copied ("Copied, with a line that tells the AI what it is reading"); a browser that refuses the clipboard shows the text, selected. The page still runs no script of anyone's making: its one script holds nothing of the record and is allowed by its hash. The Reports place can be shared too: it is not a record, so its link names the drive and the page is worked out from that drive's leads, with the three periods as links.
+
+### The app on a phone, full view, and the Share panel in a narrow window (built, `components/Shell.tsx`, `components/TopBar.tsx`, `kit/full-view/`, `design-system/components.css`)
+
+Asked on 2026-11-20, with a screenshot of the Share panel cut off by the sidebar: "fix the share card when the screen is smaller", "make the whole app responsive … including smartphones", and "minimize the menu of the different drives and the main Connect settings … so we get the full view of the app".
+
+Seen at 390px before the change: the sidebar simply disappeared, so there was no way from one place to another; a record's title stood as a column of single letters beside its tag and buttons; the status path's labels ran into each other; the Overview squeezed its two columns side by side; the Log button sat on the host's bar; and the Share panel hung off the left edge.
+
+**1. Checkpoints.** *Vision:* on a phone one thing fills the width at a time: the title on its own line beside its icon, status and actions under it, one column of sections. *Wayfinding:* the places are a drawer opened from the top bar's first button, where a thumb expects a menu; it shows the names and the counts, marks the place you are in, and closes on a choice or a tap beside it. *Memory:* a drawer on a phone, a rail on a desktop, a button with the "expand" sign for full view: all as other apps do them. *Language:* "Open the menu", "Close the menu", "Full view: hide Connect's menu", "Show Connect's menu again". *Decision:* full view is one button that says what it will do; it is the host's own switch, so it survives moving around and a reload. *Emotion:* fields are 16px on a phone, so the page does not jump into a zoom when one is tapped; the Share panel becomes a sheet above the host's bar, with everything in reach.
+
+**2. Concepts weighed:** A, task-oriented (a bar of five places at the foot of the screen; the app has thirteen, and the host already has a bar there); B, conventional (a drawer for the places, sheets for panels); C, immersive (swipe between places; no hint of where anything is). Chosen: B.
+
+**3. Implementation:** under 760px the sidebar is `position: fixed` and slides in (`.pb-app--drawer`, `.pb-drawer-backdrop`, `.pb-topbar__menu`); `useNarrow` tells the shell, which then shows the names whatever the desktop's rail choice is. `.pb-page__head--row` wraps with the title on the first line; `.pb-path` scrolls sideways; `.pb-grid-2` is one column; the Log button and the Share sheet sit above the host's bar. The Share panel hangs from the header row (`right: 0; width: min(400px, 100%)`), so it can't leave the page at any width. Full view adds Connect's `?embed=1` to the address (`kit/full-view`); Connect hides its own menu and keeps the mark while the person moves around.
+
+**4. Mapping**
+
+- **Vision:** one thing per line on a phone; nothing squeezed to a sliver.
+- **Wayfinding:** a drawer from the top bar, with names, counts and the current place.
+- **Memory:** drawer, sheet and expand button, as elsewhere.
+- **Language:** "Open the menu", "Full view: hide Connect's menu".
+- **Decision:** one button, named by what it does.
+- **Emotion:** no zoom jump, no panel out of reach.

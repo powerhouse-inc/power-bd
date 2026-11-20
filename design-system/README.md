@@ -72,6 +72,7 @@ Light is the default. Dark applies under Connect's `.dark` class on the root ele
   - **A record page is icon, title, status, then property rows** (`.pb-props`, `PropInput`): never a grid of labelled boxes. A title that can change is edited in place (`.pb-title-input`).
   - **A form opens when asked.** A section shows its records; the fields to add one open from the action in its head.
   - **Check with the longest content.** Before a screen is done, fill it with a three-line sentence, a 100-character address and a question-long choice, at 1440px and 820px. The page must not scroll sideways.
+- **Every screen works at 390px.** Under 760px the sidebar is a drawer (`.pb-app--drawer`), a header row wraps with the title on the first line, two columns become one, and panels become sheets above the host's bar. A rule that changes a part for small screens goes after that part in `components.css` (the last block), or it is overridden. Check a new screen at 390px, 820px and 1440px.
 - **Small labels are sentence case.** No tracked all-caps labels ("Next", not "NEXT").
 - **Dates in words.** Show "Thu 19 Nov" (`fmtDayIn`, `fmtInstant`), never a stored "2026-11-19".
 - **Invented data only** in the showcase (K1): no real organisations, people or assessments.

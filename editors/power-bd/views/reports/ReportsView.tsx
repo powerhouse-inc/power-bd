@@ -1,3 +1,4 @@
+import { ShareReports } from "../../components/shared/ShareRecord.js";
 import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
 import { useState } from "react";
 import { VOCABULARY } from "../../../../design-system/vocabulary.js";
@@ -184,6 +185,7 @@ export function ReportsView(_props: { driveId: string }) {
       <div className="pb-page__head pb-page__head--row">
         <h1 className="pb-page__title">Reports</h1>
         <span className="pb-toolbar__spacer" />
+        <ShareReports />
         <div className="pb-segmented" role="group" aria-label="Period">
           {PERIODS.map((p) => (
             <button

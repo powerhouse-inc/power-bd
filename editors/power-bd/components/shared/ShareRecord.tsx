@@ -1,5 +1,5 @@
 import { useUser } from "@powerhousedao/reactor-browser";
-import { generateId, type PHDocument } from "document-model";
+import { generateId } from "document-model";
 import { actions, type BdSettingsAction } from "document-models/bd-settings";
 import { useEffect, useRef, useState } from "react";
 import { copyText } from "../../kit/clipboard/index.js";
@@ -12,6 +12,7 @@ import {
   fingerprint,
   isShareable,
   openShare,
+  REPORTS_TYPE,
   secretFrom,
   shareLink,
   sharesOf,
@@ -27,13 +28,16 @@ import { dispatchWith } from "./useRun.js";
 import { useNow } from "./useNow.js";
 import { useTeam } from "./useTeam.js";
 
+/** What can be shared: a record, or the Reports place (the drive's id, with the reports' own type). */
+export type Shareable = { header: { id: string; documentType: string }; state?: unknown };
+
 /**
  * Sharing one record with someone outside the team, in the record's header.
  * A link is made in the browser: the secret is shown once, here, and only its
  * fingerprint is written to the space's settings. While a link is open the
  * header says so, and the panel offers to replace it or stop it.
  */
-export function ShareRecord({ document }: { document: PHDocument }) {
+export function ShareRecord({ document }: { document: Shareable }) {
   const { id, documentType } = document.header;
   const driveId = useSelectedDriveId() ?? undefined;
   const home = useDriveHome(driveId);
@@ -73,7 +77,7 @@ export function ShareRecord({ document }: { document: PHDocument }) {
   const words = shareWords({
     documentType,
     share,
-    confidential: confidentialCount((document.state as { global?: unknown }).global),
+    confidential: confidentialCount((document.state as { global?: unknown } | undefined)?.global),
     zone,
     writable,
     onServer: serverBase !== undefined,
@@ -239,4 +243,10 @@ export function ShareRecord({ document }: { document: PHDocument }) {
       ) : null}
     </span>
   );
+}
+
+/** Sharing the Reports place: its link names the open drive, since the reports are worked out from that drive's leads. */
+export function ShareReports() {
+  const driveId = useSelectedDriveId();
+  return driveId ? <ShareRecord document={{ header: { id: driveId, documentType: REPORTS_TYPE } }} /> : null;
 }

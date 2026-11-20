@@ -219,7 +219,7 @@ describe("sharing a record by link", () => {
     const fresh = () => utils.createDocument();
     expect(lastError(reducer(fresh(), share({ secretHash: "secret" })))).toBe("The link's fingerprint must be 64 hexadecimal characters");
     expect(lastError(reducer(fresh(), share({ documentType: "powerbd/settings" })))).toBe("A powerbd/settings record can't be shared by link");
-    for (const documentType of ["powerbd/lead", "powerbd/contact", "powerbd/investor-list", "powerbd/playbook", "powerbd/proposal", "powerbd/market", "powerbd/decision"])
+    for (const documentType of ["powerbd/lead", "powerbd/contact", "powerbd/investor-list", "powerbd/playbook", "powerbd/proposal", "powerbd/market", "powerbd/decision", "powerbd/reports"])
       expect(lastError(reducer(fresh(), share({ documentType }))), documentType).toBeUndefined();
     expect(lastError(reducer(fresh(), share({ expiresAt: "2026-11-20T10:00:00.000Z" })))).toBe("A link must run out after it is made");
     expect(lastError(reducer(reducer(fresh(), share()), share()))).toBe("Share s1 already exists");

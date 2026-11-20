@@ -9,6 +9,7 @@ import { setDriveIcon } from "@powerhousedao/shared/document-drive";
 import type { ReactNode } from "react";
 import { Suspense, useDeferredValue, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isSidebarShortcut, readSidebar, writeSidebar, type SidebarState } from "../kit/sidebar/index.js";
+import { useNarrow } from "./shared/useNarrow.js";
 import {
   isShortcut,
   placeOf,
@@ -206,7 +207,13 @@ export function Shell({
     readSidebar(typeof window === "undefined" ? undefined : window.localStorage),
   );
   const toggleSidebar = () => setSidebar(flipSidebar);
-  const sidebarShape = { state: sidebar, onToggle: toggleSidebar };
+  // On a phone the sidebar is a drawer: closed until asked for, with its names shown, and closed again by a choice.
+  const narrow = useNarrow();
+  const [drawer, setDrawer] = useState(false);
+  const drawerOpen = narrow && drawer;
+  const sidebarShape = narrow
+    ? { state: "open" as const, onToggle: () => setDrawer(false) }
+    : { state: sidebar, onToggle: toggleSidebar };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isSidebarShortcut(e)) return;
@@ -386,7 +393,10 @@ export function Shell({
     goTo(cameFrom?.place ?? "overview", cameFrom?.recordId);
     setChatBeside(beside);
   };
-  const pick = (id: PlaceId) => (id === "agent" ? openFull() : goTo(id));
+  const pick = (id: PlaceId) => {
+    setDrawer(false);
+    return id === "agent" ? openFull() : goTo(id);
+  };
   const askTheAgent = () => {
     if (besideOpen) setChatBeside(false);
     else if (atAgent) leaveFull(false);
@@ -471,7 +481,8 @@ export function Shell({
         <ChatHolder driveId={driveId}>
         <div className="pb-root pb-fill-height pb-fill-height--full">
           <Sprite />
-          <div className={`pb-app${besideOpen ? " pb-app--chat" : ""}${sidebar === "rail" ? " pb-app--rail" : ""}`}>
+          <div className={`pb-app${besideOpen ? " pb-app--chat" : ""}${sidebar === "rail" ? " pb-app--rail" : ""}${drawerOpen ? " pb-app--drawer" : ""}`}>
+            {drawerOpen ? <button type="button" className="pb-drawer-backdrop" aria-label="Close the menu" onClick={() => setDrawer(false)} /> : null}
             <Suspense
               fallback={
                 <Sidebar active={place} counts={countsByPlace(nodes ?? [])} onPick={pick} {...sidebarShape} />
@@ -493,6 +504,7 @@ export function Shell({
                 chatOpen={besideOpen || atAgent}
                 onChat={askTheAgent}
                 onLog={() => setLogging(true)}
+                onMenu={() => setDrawer(true)}
               />
               <div className={atAgent ? "pb-scroll pb-scroll--fill" : "pb-scroll"}>
                 <InvestorRowProvider value={investorRow}>

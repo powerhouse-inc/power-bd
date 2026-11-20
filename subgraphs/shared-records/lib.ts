@@ -1,7 +1,9 @@
 import type { BaseSubgraph } from "@powerhousedao/reactor-api";
 import {
   answerShared,
-  SHARED_HEADERS,
+  sharedFormat,
+  sharedHeaders,
+  sharedPeriod,
   SHARED_PATH,
   type ServedDocument,
 } from "../../editors/power-bd/kit/share/index.js";
@@ -14,16 +16,20 @@ export function registerSharedRoute(
   http: BaseSubgraph["http"],
   read: (id: string) => Promise<unknown>,
 ): void {
-  http.get(SHARED_ROUTE, { auth: "public" }, async (_request, ctx) => {
+  http.get(SHARED_ROUTE, { auth: "public" }, async (request, ctx) => {
     const answer = await answerShared(
       { get: async (id) => (await read(id)) as ServedDocument | undefined },
       ctx.params.drive ?? "",
       ctx.params.secret ?? "",
       new Date().toISOString(),
+      // "?format=md" gives the record as Markdown, "?format=ai" adds the lines an AI needs first.
+      sharedFormat(new URL(request.url).searchParams.get("format")),
+      // A shared report has three periods; "?period=" chooses one.
+      sharedPeriod(new URL(request.url).searchParams.get("period")),
     );
     return new Response(answer.html, {
       status: answer.status,
-      headers: SHARED_HEADERS,
+      headers: sharedHeaders(answer.contentType),
     });
   });
 }

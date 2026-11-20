@@ -671,6 +671,11 @@ select.pb-select--inline { width: auto; flex: 0 1 auto; min-width: 0; max-width:
 .pb-crumbs__item:last-child { color: var(--pb-text); }
 .pb-crumbs__sep { flex: none; color: var(--pb-text-tertiary); }
 .pb-topbar__actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+/* The menu button opens the places on a phone; elsewhere the sidebar is there already. */
+.pb-topbar__menu { display: none; flex: none; }
+.pb-drawer-backdrop { display: none; }
+/* Full view: the app without the host's menu. Pressed while it is on. */
+.pb-topbar__full[aria-pressed="true"] { background: var(--pb-bg-pressed); color: var(--pb-text); }
 .pb-topbar__meta { color: var(--pb-text-tertiary); font-size: var(--pb-fs-sm); margin-right: 6px; white-space: nowrap; }
 .pb-scroll { flex: 1; min-height: 0; overflow: auto; }
 .pb-page { max-width: var(--pb-page-w); margin: 0 auto; padding: 28px 56px 80px; }
@@ -886,7 +891,20 @@ select.pb-select--inline { width: auto; flex: 0 1 auto; min-width: 0; max-width:
 /* ---- Small screens and motion --------------------------------------------- */
 @media (max-width: 760px) {
   .pb-app { grid-template-columns: 1fr; }
-  .pb-sidebar { display: none; }
+  /* The places are a drawer: closed until the top bar's menu button asks, over the page, closed by a choice or a tap beside it. */
+  .pb-sidebar { position: fixed; inset: 0 auto 0 0; z-index: var(--pb-z-dialog); width: min(288px, 86vw); padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-102%); visibility: hidden; box-shadow: var(--pb-shadow-popover); transition: transform var(--pb-dur) var(--pb-ease), visibility 0s linear var(--pb-dur); }
+  .pb-app--drawer .pb-sidebar { transform: none; visibility: visible; transition: transform var(--pb-dur) var(--pb-ease); }
+  .pb-sidebar .pb-nav__item { height: 40px; font-size: var(--pb-fs-lg); }
+  .pb-drawer-backdrop { display: block; position: fixed; inset: 0; z-index: calc(var(--pb-z-dialog) - 1); padding: 0; border: 0; background: var(--pb-backdrop); }
+  .pb-topbar__menu { display: inline-flex; }
+  /* A record's header: the title takes the line beside its icon, and the status and actions wrap under it. */
+  .pb-page__head--row { flex-wrap: wrap; }
+  .pb-page__head--row > .pb-page__title { flex: 1 1 calc(100% - 60px); }
+  .pb-page__head--row > .pb-flex-1,
+  .pb-page__head--row > .pb-toolbar__spacer { display: none; }
+  .pb-page__title { font-size: var(--pb-fs-2xl); }
+  /* Fields are easier to hit, and at 16px a phone does not zoom into them. */
+  .pb-page .pb-input, .pb-page .pb-select, .pb-page .pb-textarea { font-size: 16px; }
   .pb-page,
   .pb-page--wide { padding: 20px 18px 64px; }
   .pb-props { grid-template-columns: 1fr; }
@@ -2393,7 +2411,8 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-backdrop--sheet .pb-dialog__foot { flex-wrap: wrap; align-items: center; }
 .pb-backdrop--sheet .pb-dialog__foot > .pb-reassure { flex-basis: 100%; }
 @media (max-width: 760px) {
-  .pb-fab { display: inline-flex; }
+  /* Above the bar the host shows at the foot of a phone screen. */
+  .pb-fab { display: inline-flex; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .pb-topbar__log { display: none; }
   .pb-backdrop--sheet { place-items: end stretch; padding: 0; }
   .pb-backdrop--sheet > .pb-dialog { width: 100%; max-height: 92vh; overflow-y: auto; border-radius: var(--pb-r-xl) var(--pb-r-xl) 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -2475,8 +2494,10 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 
 /* ---- Sharing a record by link ------------------------------------------------ */
 /* In the record's header: the tag that says it is shared, the Share button, and the panel that opens under it. */
-.pb-share { position: relative; display: inline-flex; align-items: center; gap: var(--pb-s-2); flex: none; }
-.pb-share__panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--pb-z-popover); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pb-s-2); width: min(400px, calc(100vw - 32px)); padding: var(--pb-s-3-5); font-size: var(--pb-fs-md); font-weight: var(--pb-fw-regular); letter-spacing: 0; line-height: var(--pb-lh-normal); text-align: left; }
+.pb-share { display: inline-flex; align-items: center; gap: var(--pb-s-2); flex: none; }
+/* The panel hangs from the end of the header row, so it is never wider than the page nor pushed off its edge. */
+.pb-page__head--row { position: relative; }
+.pb-share__panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: calc(var(--pb-z-popover) + 1); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pb-s-2); width: min(400px, 100%); padding: var(--pb-s-3-5); font-size: var(--pb-fs-md); font-weight: var(--pb-fw-regular); letter-spacing: 0; line-height: var(--pb-lh-normal); text-align: left; }
 .pb-share__panel p { margin: 0; }
 /* A row's title that opens its record: a link set where a title is, not a centred button. */
 .pb-list__main > button.pb-link { justify-self: start; max-width: 100%; text-align: left; }
@@ -2488,4 +2509,15 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-share__warn > .pb-icon { flex: none; margin-top: 2px; }
 .pb-share__made { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--pb-s-2); padding: var(--pb-s-2-5); border-radius: var(--pb-r-md); background: var(--pb-bg-subtle); }
 .pb-share__made .pb-input { font-size: var(--pb-fs-xs); }
-@media (max-width: 760px) { .pb-share__panel { position: fixed; top: auto; right: 16px; bottom: 16px; left: 16px; width: auto; } }
+@media (max-width: 760px) { .pb-share__panel { position: fixed; top: auto; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); left: 12px; width: auto; max-height: calc(100vh - 160px); overflow-y: auto; } }
+
+/* ---- Phone-sized screens: rules that must come after the parts they change --- */
+@media (max-width: 760px) {
+  /* The status path keeps each step readable and scrolls sideways when the steps don't fit. */
+  .pb-path { grid-auto-columns: minmax(84px, 1fr); overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  /* Two columns become one: `.pb-grid-2` and its variants are defined above with two, so the single column is said again here. */
+  .pb-grid-2, .pb-grid-2--attention { grid-template-columns: minmax(0, 1fr); }
+  /* The host's document toolbar: on a phone its title repeats the page's own, just under it, so it is left out. */
+  .pb-record-bar { overflow: hidden; }
+  .pb-record-bar h1, .pb-record-bar [class*="title"] { display: none; }
+}

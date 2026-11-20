@@ -58,7 +58,9 @@ export function RecordFrame({
   return (
     <>
       {/* Connect's toolbar keeps Connect's styling; the design system starts below it. */}
-      <DocumentToolbar document={document} />
+      <div className="pb-record-bar">
+        <DocumentToolbar document={document} />
+      </div>
       {inShell ? (
         body
       ) : (
