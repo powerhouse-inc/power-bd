@@ -105,5 +105,40 @@
       "name": "shared-records"
     }
   ],
-  "config": []
+  "config": [
+    {
+      "name": "AUTH_ENABLED",
+      "type": "var",
+      "required": true,
+      "default": "true",
+      "description": "\"true\" or \"false\". Sign-in is checked: the server verifies each caller's Renown sign-in and knows who is asking. Set it to \"true\" for any space other people can reach."
+    },
+    {
+      "name": "ADMINS",
+      "type": "var",
+      "required": true,
+      "description": "The wallet addresses that administer this server, separated by commas, for example 0x1234\u2026,0xabcd\u2026. An admin opens every space, gives and removes access in Settings, and manages the chat's key. Put your own wallet address here to control the environment, and add a second one so a lost wallet does not lock everyone out."
+    },
+    {
+      "name": "DOCUMENT_PERMISSIONS_ENABLED",
+      "type": "var",
+      "required": true,
+      "default": "true",
+      "description": "\"true\" or \"false\". Turns on per-space access (View, Edit, Manage), which the Access section in Settings uses. Runs the permission tables' set-up when the server starts."
+    },
+    {
+      "name": "DEFAULT_PROTECTION",
+      "type": "var",
+      "required": true,
+      "default": "true",
+      "description": "\"true\" or \"false\". Every space and record is closed unless someone was given access. With \"false\" a new space is open to anyone who can reach the server."
+    },
+    {
+      "name": "REQUIRE_AUTHENTICATED_CALLER",
+      "type": "var",
+      "required": true,
+      "default": "true",
+      "description": "\"true\" or \"false\". Callers who are not signed in are refused before anything is read. Records shared by link still open: that page is the one door meant for people without an account. Needs AUTH_ENABLED=true."
+    }
+  ]
 }

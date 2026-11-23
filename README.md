@@ -34,6 +34,37 @@ A first-run guide sets the drive up. Search (Ctrl K or ⌘ K) covers every recor
 1. Install the package on your host: run `ph install @powerhousedao/power-bd` in the host project, or add it from Connect's package manager.
 2. Create a drive and open it with the Power BD app. On first open the app creates its folders, the settings, the playbook and the investor list, then walks you through the team, the time zone and the vault.
 
+For a space other people can reach, set up access first: see the next section.
+
+## Your own environment, with you as its admin
+
+Access is set on the server, with five settings. The package lists them, so a Vetra environment asks for them when Power BD is installed; for local development they go in a `.env` file.
+
+| Setting | Set it to | What it does |
+| --- | --- | --- |
+| `AUTH_ENABLED` | `true` | The server checks each caller's Renown sign-in and knows who is asking. |
+| `ADMINS` | your wallet address, then a second one, separated by a comma | These wallets administer the server: they open every space, give access to others, and manage the chat's key. |
+| `DOCUMENT_PERMISSIONS_ENABLED` | `true` | Turns on per-space access (View, Edit, Manage), which Settings > Access uses. |
+| `DEFAULT_PROTECTION` | `true` | Every space and record is closed unless someone was given access. |
+| `REQUIRE_AUTHENTICATED_CALLER` | `true` | Callers who are not signed in are refused before anything is read. Records shared by link still open. |
+
+To set up an environment you control:
+
+1. **Find your wallet address.** It is the Ethereum address you sign in to Renown with (`0x` and 40 characters).
+2. **Set the five settings**, with your address in `ADMINS`.
+   - Hosted: in the Vetra environment's settings for the package.
+   - Local: `cp .env.example .env`, put your address in `ADMINS`, then `bun run vetra`.
+3. **Open Connect and sign in with Renown**, using that wallet. As an admin you can open and create spaces at once.
+4. **Create a drive and open it with Power BD.** The first-run guide sets it up.
+5. **Give your team access** in Settings > Access: paste a wallet address and choose View, Edit or Manage. A colleague who signs in before they have access is shown their own address with a copy button, and is told to send it to an admin.
+
+Things to know:
+
+- **Name two admins.** `ADMINS` is read when the server starts, and only an admin can give access. With one admin, a lost wallet locks everyone out until someone changes the setting and restarts the server.
+- **Changing `ADMINS` needs a restart.** Access given in Settings does not: it works at once.
+- **Sharing by link** needs the package on the Switchboard as well as on Connect, because the shared page is served there. It works with all five settings as above.
+- **The chat** uses the Switchboard's AI plugin, and the server's admins are its admins. Never run a deployed Switchboard with `allowWithoutAuth`.
+
 ## Steps that stay with a person
 
 Eight steps are a person's:
