@@ -46,7 +46,7 @@ Access is set on the server, with five settings. The package lists them, so a Ve
 | `ADMINS` | your wallet address, then a second one, separated by a comma | These wallets administer the server: they open every space, give access to others, and manage the chat's key. |
 | `DOCUMENT_PERMISSIONS_ENABLED` | `true` | Turns on per-space access (View, Edit, Manage), which Settings > Access uses. |
 | `DEFAULT_PROTECTION` | `true` | Every space and record is closed unless someone was given access. |
-| `REQUIRE_AUTHENTICATED_CALLER` | `true` | Callers who are not signed in are refused before anything is read. Records shared by link still open. |
+| `REQUIRE_AUTHENTICATED_CALLER` | `false` | With `true`, callers who are not signed in are refused before anything is read, and Connect cannot reach the server until the person has signed in. Leave it `false` so Connect can load and offer sign-in: records stay closed either way. |
 
 To set up an environment you control:
 

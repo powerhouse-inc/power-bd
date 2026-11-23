@@ -117,7 +117,7 @@
       "name": "ADMINS",
       "type": "var",
       "required": true,
-      "description": "The wallet addresses that administer this server, separated by commas, for example 0x1234\u2026,0xabcd\u2026. An admin opens every space, gives and removes access in Settings, and manages the chat's key. Put your own wallet address here to control the environment, and add a second one so a lost wallet does not lock everyone out."
+      "description": "The wallet addresses that administer this server, separated by commas, for example 0x1234…,0xabcd…. An admin opens every space, gives and removes access in Settings, and manages the chat's key. Put your own wallet address here to control the environment, and add a second one so a lost wallet does not lock everyone out."
     },
     {
       "name": "DOCUMENT_PERMISSIONS_ENABLED",
@@ -137,8 +137,8 @@
       "name": "REQUIRE_AUTHENTICATED_CALLER",
       "type": "var",
       "required": true,
-      "default": "true",
-      "description": "\"true\" or \"false\". Callers who are not signed in are refused before anything is read. Records shared by link still open: that page is the one door meant for people without an account. Needs AUTH_ENABLED=true."
+      "default": "false",
+      "description": "\"true\" or \"false\". With \"true\" the server refuses every caller who is not signed in before anything is read, and Connect cannot reach it until the person has signed in. Leave it \"false\" so Connect can load and offer sign-in; records stay closed either way, because DEFAULT_PROTECTION decides who reads what. Needs AUTH_ENABLED=true."
     }
   ]
 }
