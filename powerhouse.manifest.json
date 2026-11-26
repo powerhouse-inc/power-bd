@@ -109,36 +109,36 @@
     {
       "name": "AUTH_ENABLED",
       "type": "var",
+      "description": "\"true\" or \"false\". Sign-in is checked: the server verifies each caller's Renown sign-in and knows who is asking. Set it to \"true\" for any space other people can reach.",
       "required": true,
-      "default": "true",
-      "description": "\"true\" or \"false\". Sign-in is checked: the server verifies each caller's Renown sign-in and knows who is asking. Set it to \"true\" for any space other people can reach."
+      "default": "true"
     },
     {
       "name": "ADMINS",
       "type": "var",
-      "required": true,
-      "description": "The wallet addresses that administer this server, separated by commas, for example 0x1234…,0xabcd…. An admin opens every space, gives and removes access in Settings, and manages the chat's key. Put your own wallet address here to control the environment, and add a second one so a lost wallet does not lock everyone out."
+      "description": "The wallet addresses that administer this server, separated by commas, for example 0x1234…,0xabcd…. An admin opens every space, gives and removes access in Settings, and manages the chat's key. Put your own wallet address here to control the environment, and add a second one so a lost wallet does not lock everyone out.",
+      "required": true
     },
     {
       "name": "DOCUMENT_PERMISSIONS_ENABLED",
       "type": "var",
+      "description": "\"true\" or \"false\". Turns on per-space access (View, Edit, Manage), which the Access section in Settings uses. Runs the permission tables' set-up when the server starts.",
       "required": true,
-      "default": "true",
-      "description": "\"true\" or \"false\". Turns on per-space access (View, Edit, Manage), which the Access section in Settings uses. Runs the permission tables' set-up when the server starts."
+      "default": "true"
     },
     {
       "name": "DEFAULT_PROTECTION",
       "type": "var",
+      "description": "\"true\" or \"false\". Every space and record is closed unless someone was given access. With \"false\" a new space is open to anyone who can reach the server.",
       "required": true,
-      "default": "true",
-      "description": "\"true\" or \"false\". Every space and record is closed unless someone was given access. With \"false\" a new space is open to anyone who can reach the server."
+      "default": "true"
     },
     {
       "name": "REQUIRE_AUTHENTICATED_CALLER",
       "type": "var",
+      "description": "\"true\" or \"false\". With \"true\" the server refuses every caller who is not signed in before anything is read, and Connect cannot reach it until the person has signed in. Leave it \"false\" so Connect can load and offer sign-in; records stay closed either way, because DEFAULT_PROTECTION decides who reads what. Needs AUTH_ENABLED=true.",
       "required": true,
-      "default": "false",
-      "description": "\"true\" or \"false\". With \"true\" the server refuses every caller who is not signed in before anything is read, and Connect cannot reach it until the person has signed in. Leave it \"false\" so Connect can load and offer sign-in; records stay closed either way, because DEFAULT_PROTECTION decides who reads what. Needs AUTH_ENABLED=true."
+      "default": "false"
     }
   ]
 }
