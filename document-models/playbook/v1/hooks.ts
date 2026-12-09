@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  PlaybookAction,
-  PlaybookDocument,
-} from "document-models/playbook/v1";
-import {
-  assertIsPlaybookDocument,
-  isPlaybookDocument,
-} from "./gen/document-schema.js";
+import type { PlaybookAction, PlaybookDocument } from "./names.js";
+import { assertIsPlaybookDocument, isPlaybookDocument } from "./names.js";
 
 /** Hook to get a Playbook document by its id */
 export function usePlaybookDocumentById(

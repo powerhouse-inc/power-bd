@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  DecisionAction,
-  DecisionDocument,
-} from "document-models/decision/v1";
-import {
-  assertIsDecisionDocument,
-  isDecisionDocument,
-} from "./gen/document-schema.js";
+import type { DecisionAction, DecisionDocument } from "./names.js";
+import { assertIsDecisionDocument, isDecisionDocument } from "./names.js";
 
 /** Hook to get a Decision document by its id */
 export function useDecisionDocumentById(

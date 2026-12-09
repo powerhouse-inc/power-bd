@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  ContactAction,
-  ContactDocument,
-} from "document-models/contact/v1";
-import {
-  assertIsContactDocument,
-  isContactDocument,
-} from "./gen/document-schema.js";
+import type { ContactAction, ContactDocument } from "./names.js";
+import { assertIsContactDocument, isContactDocument } from "./names.js";
 
 /** Hook to get a Contact document by its id */
 export function useContactDocumentById(

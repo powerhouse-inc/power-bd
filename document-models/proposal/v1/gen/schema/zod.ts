@@ -373,9 +373,11 @@ export function ApproveProposalInputSchema(): z.ZodObject<
 > {
   return z.object({
     approvedAt: z.iso.datetime(),
-    approvedBy: z.string().regex(/^0x[a-fA-F0-9]{40}$/, {
-      error: "Invalid Ethereum address format",
-    }),
+    approvedBy: z
+      .string()
+      .regex(/^0x[a-fA-F0-9]{40}$/, {
+        error: "Invalid Ethereum address format",
+      }),
   });
 }
 
@@ -467,9 +469,11 @@ export function MarkProposalSentInputSchema(): z.ZodObject<
   return z.object({
     copy: z.lazy(() => MarkProposalSentCopyInputSchema().nullish()),
     sentAt: z.iso.datetime(),
-    sentBy: z.string().regex(/^0x[a-fA-F0-9]{40}$/, {
-      error: "Invalid Ethereum address format",
-    }),
+    sentBy: z
+      .string()
+      .regex(/^0x[a-fA-F0-9]{40}$/, {
+        error: "Invalid Ethereum address format",
+      }),
   });
 }
 

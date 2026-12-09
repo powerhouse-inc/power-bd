@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  InvestorListAction,
-  InvestorListDocument,
-} from "document-models/investor-list/v1";
-import {
-  assertIsInvestorListDocument,
-  isInvestorListDocument,
-} from "./gen/document-schema.js";
+import type { InvestorListAction, InvestorListDocument } from "./names.js";
+import { assertIsInvestorListDocument, isInvestorListDocument } from "./names.js";
 
 /** Hook to get a InvestorList document by its id */
 export function useInvestorListDocumentById(

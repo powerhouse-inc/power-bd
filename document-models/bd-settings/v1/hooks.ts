@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  BdSettingsAction,
-  BdSettingsDocument,
-} from "document-models/bd-settings/v1";
-import {
-  assertIsBdSettingsDocument,
-  isBdSettingsDocument,
-} from "./gen/document-schema.js";
+import type { BdSettingsAction, BdSettingsDocument } from "./names.js";
+import { assertIsBdSettingsDocument, isBdSettingsDocument } from "./names.js";
 
 /** Hook to get a BdSettings document by its id */
 export function useBdSettingsDocumentById(

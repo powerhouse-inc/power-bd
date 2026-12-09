@@ -1,4 +1,4 @@
-import type { BaseSubgraph } from "@powerhousedao/reactor-api";
+import type { ScopedRouteHandle, Subgraph } from "@powerhousedao/reactor-api";
 import {
   answerShared,
   sharedFormat,
@@ -11,12 +11,15 @@ import {
 /** The public page's path under the package's routes: the drive, then the link's secret. */
 export const SHARED_ROUTE = `${SHARED_PATH}/:drive/:secret`;
 
-/** Registers the one public route. Whoever calls needs no account: the secret is the key. */
+/**
+ * Registers the one public route and returns its handle, for the subgraph to
+ * dispose. Whoever calls needs no account: the secret is the key.
+ */
 export function registerSharedRoute(
-  http: BaseSubgraph["http"],
+  http: Subgraph["http"],
   read: (id: string) => Promise<unknown>,
-): void {
-  http.get(SHARED_ROUTE, { auth: "public" }, async (request, ctx) => {
+): ScopedRouteHandle {
+  return http.get(SHARED_ROUTE, { auth: "public" }, async (request, ctx) => {
     const answer = await answerShared(
       { get: async (id) => (await read(id)) as ServedDocument | undefined },
       ctx.params.drive ?? "",
