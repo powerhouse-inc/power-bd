@@ -8,6 +8,7 @@ import {
   RemovePersonInput,
   UpdatePersonInput,
 } from "../definition.js";
+import { PersonNotFoundError } from "../errors.js";
 
 /** Rule: a missing or empty role, email or phone is stored as none (`null`), never as `""`. */
 const orNone = (value: string | null | undefined): string | null =>
@@ -30,12 +31,7 @@ export const contactPeople = contactModel.module("people", {
     }),
     updatePerson: scopes.global({
       input: UpdatePersonInput,
-      errors: {
-        PersonNotFoundError: {
-          code: "PERSON_NOT_FOUND",
-          description: "No person with that id",
-        },
-      },
+      errors: [PersonNotFoundError],
       reduce(state, _input, { action, errors: { PersonNotFoundError } }) {
         const person = state.people.find((p) => p.id === action.input.id);
         if (!person)
@@ -52,12 +48,7 @@ export const contactPeople = contactModel.module("people", {
     }),
     removePerson: scopes.global({
       input: RemovePersonInput,
-      errors: {
-        PersonNotFoundError: {
-          code: "PERSON_NOT_FOUND",
-          description: "No person with that id",
-        },
-      },
+      errors: [PersonNotFoundError],
       reduce(state, _input, { action, errors: { PersonNotFoundError } }) {
         const index = state.people.findIndex((p) => p.id === action.input.id);
         if (index === -1)

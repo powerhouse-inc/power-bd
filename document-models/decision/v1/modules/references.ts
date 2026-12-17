@@ -7,6 +7,11 @@ import {
   decisionModel,
   RemoveReferenceInput,
 } from "../definition.js";
+import {
+  DuplicateReferenceIdError,
+  DuplicateReferenceError,
+  ReferenceNotFoundError,
+} from "../errors.js";
 
 export const decisionReferences = decisionModel.module("references", {
   description:
@@ -16,17 +21,7 @@ export const decisionReferences = decisionModel.module("references", {
       description:
         "Link a vault note, a source or another BD record, with its kind and its title",
       input: AddReferenceInput,
-      errors: {
-        DuplicateReferenceIdError: {
-          code: "DUPLICATE_REFERENCE_ID",
-          description: "A reference with this id already exists",
-        },
-        DuplicateReferenceError: {
-          code: "DUPLICATE_REFERENCE",
-          description:
-            "The same document is already referenced with the same kind",
-        },
-      },
+      errors: [DuplicateReferenceIdError, DuplicateReferenceError],
       reduce(
         state,
         _input,
@@ -54,12 +49,7 @@ export const decisionReferences = decisionModel.module("references", {
     removeReference: scopes.global({
       description: "Remove a link",
       input: RemoveReferenceInput,
-      errors: {
-        ReferenceNotFoundError: {
-          code: "REFERENCE_NOT_FOUND",
-          description: "No reference has this id",
-        },
-      },
+      errors: [ReferenceNotFoundError],
       reduce(state, _input, { action, errors: { ReferenceNotFoundError } }) {
         const index = state.references.findIndex(
           (reference) => reference.id === action.input.id,

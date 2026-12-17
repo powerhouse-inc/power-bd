@@ -2,15 +2,15 @@
  * WARNING: DO NOT EDIT
  * This file is auto-generated and updated by codegen
  */
-import type { EditorModule } from "document-model";
-import type {
-  PlaybookAction,
-  PlaybookDocument,
-} from "document-models/playbook";
+import type * as documentModelTypes from "document-model";
 import { lazy } from "react";
+import type { Playbook as documentModel } from "../../document-models/playbook/index.js";
 
 /** Document editor module for the "powerbd/playbook" document type */
-export const PlaybookEditor: EditorModule<PlaybookDocument, PlaybookAction> = {
+export const PlaybookEditor: documentModelTypes.EditorModule<
+  documentModelTypes.DocumentOf<typeof documentModel>,
+  documentModelTypes.ActionOf<typeof documentModel>
+> = {
   Component: lazy(() => import("./editor.js")),
   documentTypes: ["powerbd/playbook"],
   config: {

@@ -8,6 +8,11 @@ import {
   ReopenDecisionInput,
   WithdrawDecisionInput,
 } from "../definition.js";
+import {
+  DecisionNotOpenError,
+  AnswerRequiredError,
+  DecisionNotAnsweredError,
+} from "../errors.js";
 
 export const decisionStatus = decisionModel.module("status", {
   description: "Answering, reopening and withdrawing the decision",
@@ -16,16 +21,10 @@ export const decisionStatus = decisionModel.module("status", {
       description:
         "Record the answer a person gave, with who gave it and when. People-only: an agent never answers a decision",
       input: AnswerDecisionInput,
-      errors: {
-        DecisionNotOpenError: {
-          code: "DECISION_NOT_OPEN",
-          description: "Only an open decision can be answered",
-        },
-        AnswerRequiredError: {
-          code: "ANSWER_REQUIRED",
-          description: "The answer needs text",
-        },
-      },
+      errors: [
+        DecisionNotOpenError.describe("Only an open decision can be answered"),
+        AnswerRequiredError,
+      ],
       reduce(
         state,
         _input,
@@ -48,12 +47,7 @@ export const decisionStatus = decisionModel.module("status", {
       description:
         "Open an answered decision again. The answer leaves the state and stays in the signed history",
       input: ReopenDecisionInput,
-      errors: {
-        DecisionNotAnsweredError: {
-          code: "DECISION_NOT_ANSWERED",
-          description: "Only an answered decision can be reopened",
-        },
-      },
+      errors: [DecisionNotAnsweredError],
       reduce(state, _input, { action, errors: { DecisionNotAnsweredError } }) {
         if (state.status !== "ANSWERED")
           throw new DecisionNotAnsweredError(
@@ -70,12 +64,9 @@ export const decisionStatus = decisionModel.module("status", {
       description:
         "Withdraw an open decision that is no longer needed. Withdrawal is final",
       input: WithdrawDecisionInput,
-      errors: {
-        DecisionNotOpenError: {
-          code: "DECISION_NOT_OPEN",
-          description: "Only an open decision can be withdrawn",
-        },
-      },
+      errors: [
+        DecisionNotOpenError.describe("Only an open decision can be withdrawn"),
+      ],
       reduce(state, _input, { action, errors: { DecisionNotOpenError } }) {
         if (state.status !== "OPEN")
           throw new DecisionNotOpenError(

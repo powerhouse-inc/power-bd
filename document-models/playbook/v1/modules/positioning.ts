@@ -17,6 +17,13 @@ import type { PlaybookState } from "../schema.js";
 import {
   PositioningNotFoundError,
   PositioningRetiredError,
+  DuplicatePositioningIdError,
+  PositioningNotDraftError,
+  ComparableAlreadyLinkedError,
+  ComparableNotLinkedError,
+  ProofCaseNotFoundError,
+  ProofCaseAlreadyLinkedError,
+  ProofCaseNotLinkedError,
 } from "../errors.js";
 
 /** The positioning with this id, if it can still change. */
@@ -38,12 +45,7 @@ export const playbookPositioning = playbookModel.module("positioning", {
     addPositioning: scopes.global({
       description: "Write new positioning, which starts as a draft",
       input: AddPositioningInput,
-      errors: {
-        DuplicatePositioningIdError: {
-          code: "DUPLICATE_POSITIONING_ID",
-          description: "Positioning with this id already exists",
-        },
-      },
+      errors: [DuplicatePositioningIdError],
       reduce(
         state,
         _input,
@@ -70,16 +72,7 @@ export const playbookPositioning = playbookModel.module("positioning", {
       description:
         "Change the title or the text; approved positioning returns to draft and loses its approval",
       input: UpdatePositioningInput,
-      errors: {
-        PositioningNotFoundError: {
-          code: "POSITIONING_NOT_FOUND",
-          description: "No positioning has this id",
-        },
-        PositioningRetiredError: {
-          code: "POSITIONING_RETIRED",
-          description: "Retired positioning is final",
-        },
-      },
+      errors: [PositioningNotFoundError, PositioningRetiredError],
       reduce(state, _input, { action }) {
         const { id, title, text } = action.input;
         const positioning = openPositioning(state, id);
@@ -96,16 +89,7 @@ export const playbookPositioning = playbookModel.module("positioning", {
       description:
         "A person approves a draft, so that outreach may be drafted from it",
       input: ApprovePositioningInput,
-      errors: {
-        PositioningNotFoundError: {
-          code: "POSITIONING_NOT_FOUND",
-          description: "No positioning has this id",
-        },
-        PositioningNotDraftError: {
-          code: "POSITIONING_NOT_DRAFT",
-          description: "Only a draft can be approved",
-        },
-      },
+      errors: [PositioningNotFoundError, PositioningNotDraftError],
       reduce(state, _input, { action, errors: { PositioningNotDraftError } }) {
         const { id, approvedBy, approvedAt } = action.input;
         const positioning = state.positioning.find((item) => item.id === id);
@@ -121,16 +105,7 @@ export const playbookPositioning = playbookModel.module("positioning", {
     retirePositioning: scopes.global({
       description: "Retire positioning that no longer holds, for good",
       input: RetirePositioningInput,
-      errors: {
-        PositioningNotFoundError: {
-          code: "POSITIONING_NOT_FOUND",
-          description: "No positioning has this id",
-        },
-        PositioningRetiredError: {
-          code: "POSITIONING_RETIRED",
-          description: "Retired positioning is final",
-        },
-      },
+      errors: [PositioningNotFoundError, PositioningRetiredError],
       reduce(state, _input, { action }) {
         openPositioning(state, action.input.id).status = "RETIRED";
       },
@@ -139,20 +114,13 @@ export const playbookPositioning = playbookModel.module("positioning", {
       description:
         "Point positioning at a comparable, a vault note, that supports it",
       input: LinkPositioningComparableInput,
-      errors: {
-        PositioningNotFoundError: {
-          code: "POSITIONING_NOT_FOUND",
-          description: "No positioning has this id",
-        },
-        PositioningRetiredError: {
-          code: "POSITIONING_RETIRED",
-          description: "Retired positioning is final",
-        },
-        ComparableAlreadyLinkedError: {
-          code: "COMPARABLE_ALREADY_LINKED",
-          description: "The positioning already links to this comparable",
-        },
-      },
+      errors: [
+        PositioningNotFoundError,
+        PositioningRetiredError,
+        ComparableAlreadyLinkedError.describe(
+          "The positioning already links to this comparable",
+        ),
+      ],
       reduce(
         state,
         _input,
@@ -170,20 +138,13 @@ export const playbookPositioning = playbookModel.module("positioning", {
     unlinkPositioningComparable: scopes.global({
       description: "Take a comparable off positioning",
       input: UnlinkPositioningComparableInput,
-      errors: {
-        PositioningNotFoundError: {
-          code: "POSITIONING_NOT_FOUND",
-          description: "No positioning has this id",
-        },
-        PositioningRetiredError: {
-          code: "POSITIONING_RETIRED",
-          description: "Retired positioning is final",
-        },
-        ComparableNotLinkedError: {
-          code: "COMPARABLE_NOT_LINKED",
-          description: "The positioning does not link to this comparable",
-        },
-      },
+      errors: [
+        PositioningNotFoundError,
+        PositioningRetiredError,
+        ComparableNotLinkedError.describe(
+          "The positioning does not link to this comparable",
+        ),
+      ],
       reduce(state, _input, { action, errors: { ComparableNotLinkedError } }) {
         const { positioningId, comparableId } = action.input;
         const positioning = openPositioning(state, positioningId);
@@ -201,24 +162,12 @@ export const playbookPositioning = playbookModel.module("positioning", {
       description:
         "Point positioning at a proof case of this playbook that supports it",
       input: LinkPositioningProofInput,
-      errors: {
-        PositioningNotFoundError: {
-          code: "POSITIONING_NOT_FOUND",
-          description: "No positioning has this id",
-        },
-        PositioningRetiredError: {
-          code: "POSITIONING_RETIRED",
-          description: "Retired positioning is final",
-        },
-        ProofCaseNotFoundError: {
-          code: "PROOF_CASE_NOT_FOUND",
-          description: "No proof case has this id",
-        },
-        ProofCaseAlreadyLinkedError: {
-          code: "PROOF_CASE_ALREADY_LINKED",
-          description: "The positioning already links to this proof case",
-        },
-      },
+      errors: [
+        PositioningNotFoundError,
+        PositioningRetiredError,
+        ProofCaseNotFoundError,
+        ProofCaseAlreadyLinkedError,
+      ],
       reduce(
         state,
         _input,
@@ -243,20 +192,11 @@ export const playbookPositioning = playbookModel.module("positioning", {
     unlinkPositioningProof: scopes.global({
       description: "Take a proof case off positioning",
       input: UnlinkPositioningProofInput,
-      errors: {
-        PositioningNotFoundError: {
-          code: "POSITIONING_NOT_FOUND",
-          description: "No positioning has this id",
-        },
-        PositioningRetiredError: {
-          code: "POSITIONING_RETIRED",
-          description: "Retired positioning is final",
-        },
-        ProofCaseNotLinkedError: {
-          code: "PROOF_CASE_NOT_LINKED",
-          description: "The positioning does not link to this proof case",
-        },
-      },
+      errors: [
+        PositioningNotFoundError,
+        PositioningRetiredError,
+        ProofCaseNotLinkedError,
+      ],
       reduce(state, _input, { action, errors: { ProofCaseNotLinkedError } }) {
         const { positioningId, proofCaseId } = action.input;
         const positioning = openPositioning(state, positioningId);

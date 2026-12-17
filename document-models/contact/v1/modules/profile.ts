@@ -9,6 +9,11 @@ import {
   SetAddressInput,
   SetProfileInput,
 } from "../definition.js";
+import {
+  InvalidTagError,
+  DuplicateTagError,
+  TagNotFoundError,
+} from "../errors.js";
 
 export const contactProfile = contactModel.module("profile", {
   description: "Identity, address and tags",
@@ -41,16 +46,7 @@ export const contactProfile = contactModel.module("profile", {
     }),
     addTag: scopes.global({
       input: AddTagInput,
-      errors: {
-        InvalidTagError: {
-          code: "INVALID_TAG",
-          description: "The tag is empty",
-        },
-        DuplicateTagError: {
-          code: "DUPLICATE_TAG",
-          description: "The tag exists already",
-        },
-      },
+      errors: [InvalidTagError, DuplicateTagError],
       reduce(
         state,
         _input,
@@ -65,9 +61,7 @@ export const contactProfile = contactModel.module("profile", {
     }),
     removeTag: scopes.global({
       input: RemoveTagInput,
-      errors: {
-        TagNotFoundError: { code: "TAG_NOT_FOUND", description: "No such tag" },
-      },
+      errors: [TagNotFoundError],
       reduce(state, _input, { action, errors: { TagNotFoundError } }) {
         const index = state.tags.indexOf(action.input.tag);
         if (index === -1)

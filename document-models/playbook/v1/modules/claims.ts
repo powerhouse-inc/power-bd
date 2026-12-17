@@ -8,6 +8,10 @@ import {
   RemoveNeverClaimInput,
   UpdateNeverClaimInput,
 } from "../definition.js";
+import {
+  DuplicateNeverClaimIdError,
+  NeverClaimNotFoundError,
+} from "../errors.js";
 
 export const playbookClaims = playbookModel.module("claims", {
   description:
@@ -17,12 +21,7 @@ export const playbookClaims = playbookModel.module("claims", {
       description:
         "Add a claim we must never make, with the phrases that would make it",
       input: AddNeverClaimInput,
-      errors: {
-        DuplicateNeverClaimIdError: {
-          code: "DUPLICATE_NEVER_CLAIM_ID",
-          description: "A never-claim item with this id already exists",
-        },
-      },
+      errors: [DuplicateNeverClaimIdError],
       reduce(
         state,
         _input,
@@ -40,12 +39,7 @@ export const playbookClaims = playbookModel.module("claims", {
       description:
         "Change the claim, the reason or the phrases of a never-claim item",
       input: UpdateNeverClaimInput,
-      errors: {
-        NeverClaimNotFoundError: {
-          code: "NEVER_CLAIM_NOT_FOUND",
-          description: "No never-claim item has this id",
-        },
-      },
+      errors: [NeverClaimNotFoundError],
       reduce(state, _input, { action, errors: { NeverClaimNotFoundError } }) {
         const { id, claim, reason, phrases } = action.input;
         const item = state.neverClaims.find((candidate) => candidate.id === id);
@@ -59,12 +53,7 @@ export const playbookClaims = playbookModel.module("claims", {
     removeNeverClaim: scopes.global({
       description: "Take a claim off the never-claim list",
       input: RemoveNeverClaimInput,
-      errors: {
-        NeverClaimNotFoundError: {
-          code: "NEVER_CLAIM_NOT_FOUND",
-          description: "No never-claim item has this id",
-        },
-      },
+      errors: [NeverClaimNotFoundError],
       reduce(state, _input, { action, errors: { NeverClaimNotFoundError } }) {
         const { id } = action.input;
         const index = state.neverClaims.findIndex(

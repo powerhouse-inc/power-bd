@@ -1,45 +1,83 @@
 /**
- * Error classes of version 1 of Playbook that code outside
- * the reducers declaring them throws or imports, kept from the generated
- * code. A reducer throws the classes its operation's context passes in errors.
+ * The operation errors of version 1 of powerbd/playbook.
+ * Each operation lists the errors it throws.
  */
-export type ErrorCode =
-  | "DUPLICATE_NEVER_CLAIM_ID"
-  | "NEVER_CLAIM_NOT_FOUND"
-  | "DUPLICATE_POSITIONING_ID"
-  | "POSITIONING_NOT_FOUND"
-  | "POSITIONING_RETIRED"
-  | "POSITIONING_NOT_DRAFT"
-  | "COMPARABLE_ALREADY_LINKED"
-  | "COMPARABLE_NOT_LINKED"
-  | "PROOF_CASE_NOT_FOUND"
-  | "PROOF_CASE_ALREADY_LINKED"
-  | "PROOF_CASE_NOT_LINKED"
-  | "DUPLICATE_PROOF_CASE_ID"
-  | "DUPLICATE_EVIDENCE_ID"
-  | "EVIDENCE_NOT_FOUND";
+import { ph } from "document-model";
 
-export interface ReducerError {
-  errorCode: ErrorCode;
-}
+export const PositioningNotFoundError = ph.error("PositioningNotFoundError", {
+  code: "POSITIONING_NOT_FOUND",
+  description: "No positioning has this id",
+});
 
-export class PositioningNotFoundError extends Error implements ReducerError {
-  errorCode = "POSITIONING_NOT_FOUND" as ErrorCode;
-  constructor(message = "PositioningNotFoundError") {
-    super(message);
-  }
-}
+export const PositioningRetiredError = ph.error("PositioningRetiredError", {
+  code: "POSITIONING_RETIRED",
+  description: "Retired positioning is final",
+});
 
-export class PositioningRetiredError extends Error implements ReducerError {
-  errorCode = "POSITIONING_RETIRED" as ErrorCode;
-  constructor(message = "PositioningRetiredError") {
-    super(message);
-  }
-}
+export const ProofCaseNotFoundError = ph.error("ProofCaseNotFoundError", {
+  code: "PROOF_CASE_NOT_FOUND",
+  description: "No proof case has this id",
+});
 
-export class ProofCaseNotFoundError extends Error implements ReducerError {
-  errorCode = "PROOF_CASE_NOT_FOUND" as ErrorCode;
-  constructor(message = "ProofCaseNotFoundError") {
-    super(message);
-  }
-}
+export const DuplicateNeverClaimIdError = ph.error(
+  "DuplicateNeverClaimIdError",
+  {
+    code: "DUPLICATE_NEVER_CLAIM_ID",
+    description: "A never-claim item with this id already exists",
+  },
+);
+
+export const NeverClaimNotFoundError = ph.error("NeverClaimNotFoundError", {
+  code: "NEVER_CLAIM_NOT_FOUND",
+  description: "No never-claim item has this id",
+});
+
+export const DuplicatePositioningIdError = ph.error(
+  "DuplicatePositioningIdError",
+  {
+    code: "DUPLICATE_POSITIONING_ID",
+    description: "Positioning with this id already exists",
+  },
+);
+
+export const PositioningNotDraftError = ph.error("PositioningNotDraftError", {
+  code: "POSITIONING_NOT_DRAFT",
+  description: "Only a draft can be approved",
+});
+
+export const ComparableAlreadyLinkedError = ph.error(
+  "ComparableAlreadyLinkedError",
+  { code: "COMPARABLE_ALREADY_LINKED" },
+);
+
+export const ComparableNotLinkedError = ph.error("ComparableNotLinkedError", {
+  code: "COMPARABLE_NOT_LINKED",
+});
+
+export const ProofCaseAlreadyLinkedError = ph.error(
+  "ProofCaseAlreadyLinkedError",
+  {
+    code: "PROOF_CASE_ALREADY_LINKED",
+    description: "The positioning already links to this proof case",
+  },
+);
+
+export const ProofCaseNotLinkedError = ph.error("ProofCaseNotLinkedError", {
+  code: "PROOF_CASE_NOT_LINKED",
+  description: "The positioning does not link to this proof case",
+});
+
+export const DuplicateProofCaseIdError = ph.error("DuplicateProofCaseIdError", {
+  code: "DUPLICATE_PROOF_CASE_ID",
+  description: "A proof case with this id already exists",
+});
+
+export const DuplicateEvidenceIdError = ph.error("DuplicateEvidenceIdError", {
+  code: "DUPLICATE_EVIDENCE_ID",
+  description: "The proof case already has this evidence",
+});
+
+export const EvidenceNotFoundError = ph.error("EvidenceNotFoundError", {
+  code: "EVIDENCE_NOT_FOUND",
+  description: "The proof case has no evidence with this id",
+});

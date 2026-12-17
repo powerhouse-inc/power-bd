@@ -16,7 +16,18 @@ import {
   UpdateRowInput,
 } from "../definition.js";
 import type { InvestorListState } from "../schema.js";
-import { RowEngagedError, RowNotFoundError } from "../errors.js";
+import {
+  RowEngagedError,
+  RowNotFoundError,
+  RepeatedRowIdError,
+  DuplicateRowIdError,
+  RowNameRequiredError,
+  ExclusionReasonRequiredError,
+  ComparableAlreadyLinkedError,
+  ComparableNotLinkedError,
+  OrganisationRequiredError,
+  LeadRequiredError,
+} from "../errors.js";
 
 /** The row with this id, if it can still change. */
 function openRow(state: InvestorListState, id: string) {
@@ -35,20 +46,7 @@ export const investorListRows = investorListModel.module("rows", {
       description:
         "Add many rows in one action, for an import; every row starts as listed",
       input: AddRowsInput,
-      errors: {
-        RepeatedRowIdError: {
-          code: "REPEATED_ROW_ID",
-          description: "The same row id appears more than once in the batch",
-        },
-        DuplicateRowIdError: {
-          code: "DUPLICATE_ROW_ID",
-          description: "A row with this id already exists",
-        },
-        RowNameRequiredError: {
-          code: "ROW_NAME_REQUIRED",
-          description: "A row needs its organisation's name",
-        },
-      },
+      errors: [RepeatedRowIdError, DuplicateRowIdError, RowNameRequiredError],
       reduce(
         state,
         _input,
@@ -96,20 +94,7 @@ export const investorListRows = investorListModel.module("rows", {
       description:
         "Change a row's organisation name, website or the list it came from",
       input: UpdateRowInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-        RowNameRequiredError: {
-          code: "ROW_NAME_REQUIRED",
-          description: "A row needs its organisation's name",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError, RowNameRequiredError],
       reduce(state, _input, { action, errors: { RowNameRequiredError } }) {
         const { id, name, website, sourceList } = action.input;
         const row = openRow(state, id);
@@ -123,16 +108,7 @@ export const investorListRows = investorListModel.module("rows", {
     shortlistRow: scopes.global({
       description: "Put a row on the shortlist",
       input: ShortlistRowInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError],
       reduce(state, _input, { action }) {
         const row = openRow(state, action.input.id);
         row.state = "SHORTLISTED";
@@ -142,20 +118,7 @@ export const investorListRows = investorListModel.module("rows", {
     excludeRow: scopes.global({
       description: "Exclude a row, with the reason",
       input: ExcludeRowInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-        ExclusionReasonRequiredError: {
-          code: "EXCLUSION_REASON_REQUIRED",
-          description: "Excluding a row needs a reason",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError, ExclusionReasonRequiredError],
       reduce(
         state,
         _input,
@@ -173,16 +136,7 @@ export const investorListRows = investorListModel.module("rows", {
     relistRow: scopes.global({
       description: "Return a shortlisted or excluded row to listed",
       input: RelistRowInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError],
       reduce(state, _input, { action }) {
         const row = openRow(state, action.input.id);
         row.state = "LISTED";
@@ -193,16 +147,7 @@ export const investorListRows = investorListModel.module("rows", {
       description:
         "Point a row at the vault note that holds the investor's thesis, or clear it",
       input: SetRowThesisInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError],
       reduce(state, _input, { action }) {
         const row = openRow(state, action.input.id);
         row.thesisNote = action.input.thesisNote ?? null;
@@ -212,20 +157,7 @@ export const investorListRows = investorListModel.module("rows", {
       description:
         "Point a row at a comparable, a vault note, that the investor funded",
       input: LinkRowComparableInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-        ComparableAlreadyLinkedError: {
-          code: "COMPARABLE_ALREADY_LINKED",
-          description: "The row already links to this comparable",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError, ComparableAlreadyLinkedError],
       reduce(
         state,
         _input,
@@ -245,20 +177,7 @@ export const investorListRows = investorListModel.module("rows", {
     unlinkRowComparable: scopes.global({
       description: "Take a comparable off a row",
       input: UnlinkRowComparableInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-        ComparableNotLinkedError: {
-          code: "COMPARABLE_NOT_LINKED",
-          description: "The row does not link to this comparable",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError, ComparableNotLinkedError],
       reduce(state, _input, { action, errors: { ComparableNotLinkedError } }) {
         const { rowId, comparableId } = action.input;
         const row = openRow(state, rowId);
@@ -276,24 +195,12 @@ export const investorListRows = investorListModel.module("rows", {
       description:
         "Record that a relationship started: the row's organisation and its investor lead",
       input: MarkRowEngagedInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-        OrganisationRequiredError: {
-          code: "ORGANISATION_REQUIRED",
-          description: "Engaging a row needs its organisation",
-        },
-        LeadRequiredError: {
-          code: "LEAD_REQUIRED",
-          description: "Engaging a row needs its investor lead",
-        },
-      },
+      errors: [
+        RowNotFoundError,
+        RowEngagedError,
+        OrganisationRequiredError,
+        LeadRequiredError,
+      ],
       reduce(
         state,
         _input,
@@ -315,16 +222,7 @@ export const investorListRows = investorListModel.module("rows", {
     removeRow: scopes.global({
       description: "Delete a row that is not engaged",
       input: RemoveRowInput,
-      errors: {
-        RowNotFoundError: {
-          code: "ROW_NOT_FOUND",
-          description: "No row has this id",
-        },
-        RowEngagedError: {
-          code: "ROW_ENGAGED",
-          description: "An engaged row is final",
-        },
-      },
+      errors: [RowNotFoundError, RowEngagedError],
       reduce(state, _input, { action }) {
         const row = openRow(state, action.input.id);
         state.rows.splice(state.rows.indexOf(row), 1);

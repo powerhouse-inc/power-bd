@@ -9,6 +9,12 @@ import {
   ReactivateTeamMemberInput,
   UpdateTeamMemberInput,
 } from "../definition.js";
+import {
+  DuplicateTeamMemberIdError,
+  DuplicateTeamMemberAddressError,
+  TeamMemberNameRequiredError,
+  TeamMemberNotFoundError,
+} from "../errors.js";
 
 export const bdSettingsTeam = bdSettingsModel.module("team", {
   description: "The team list that every owner is picked from",
@@ -16,20 +22,11 @@ export const bdSettingsTeam = bdSettingsModel.module("team", {
     addTeamMember: scopes.global({
       description: "Add a person to the team list",
       input: AddTeamMemberInput,
-      errors: {
-        DuplicateTeamMemberIdError: {
-          code: "DUPLICATE_TEAM_MEMBER_ID",
-          description: "A team member with this id already exists",
-        },
-        DuplicateTeamMemberAddressError: {
-          code: "DUPLICATE_TEAM_MEMBER_ADDRESS",
-          description: "Another team member already has this address",
-        },
-        TeamMemberNameRequiredError: {
-          code: "TEAM_MEMBER_NAME_REQUIRED",
-          description: "A team member needs a name",
-        },
-      },
+      errors: [
+        DuplicateTeamMemberIdError,
+        DuplicateTeamMemberAddressError,
+        TeamMemberNameRequiredError,
+      ],
       reduce(
         state,
         _input,
@@ -68,20 +65,11 @@ export const bdSettingsTeam = bdSettingsModel.module("team", {
     updateTeamMember: scopes.global({
       description: "Change a team member's name or address",
       input: UpdateTeamMemberInput,
-      errors: {
-        TeamMemberNotFoundError: {
-          code: "TEAM_MEMBER_NOT_FOUND",
-          description: "No team member has this id",
-        },
-        DuplicateTeamMemberAddressError: {
-          code: "DUPLICATE_TEAM_MEMBER_ADDRESS",
-          description: "Another team member already has this address",
-        },
-        TeamMemberNameRequiredError: {
-          code: "TEAM_MEMBER_NAME_REQUIRED",
-          description: "A team member needs a name",
-        },
-      },
+      errors: [
+        TeamMemberNotFoundError,
+        DuplicateTeamMemberAddressError,
+        TeamMemberNameRequiredError,
+      ],
       reduce(
         state,
         _input,
@@ -121,12 +109,7 @@ export const bdSettingsTeam = bdSettingsModel.module("team", {
       description:
         "Take a member out of the pickers; old records still resolve to the name",
       input: DeactivateTeamMemberInput,
-      errors: {
-        TeamMemberNotFoundError: {
-          code: "TEAM_MEMBER_NOT_FOUND",
-          description: "No team member has this id",
-        },
-      },
+      errors: [TeamMemberNotFoundError],
       reduce(state, _input, { action, errors: { TeamMemberNotFoundError } }) {
         const member = state.teamMembers.find(
           (candidate) => candidate.id === action.input.id,
@@ -141,12 +124,7 @@ export const bdSettingsTeam = bdSettingsModel.module("team", {
     reactivateTeamMember: scopes.global({
       description: "Bring a deactivated member back",
       input: ReactivateTeamMemberInput,
-      errors: {
-        TeamMemberNotFoundError: {
-          code: "TEAM_MEMBER_NOT_FOUND",
-          description: "No team member has this id",
-        },
-      },
+      errors: [TeamMemberNotFoundError],
       reduce(state, _input, { action, errors: { TeamMemberNotFoundError } }) {
         const member = state.teamMembers.find(
           (candidate) => candidate.id === action.input.id,

@@ -13,6 +13,21 @@ import {
   SetTimeZoneInput,
   SetVaultDriveInput,
 } from "../definition.js";
+import {
+  InvalidTimeZoneError,
+  InvalidDueWindowError,
+  VaultDriveRequiredError,
+  InvalidRetentionError,
+  InvalidQuarterError,
+  NegativeTargetError,
+  TargetNotFoundError,
+  InvalidShareSecretError,
+  NotShareableError,
+  InvalidShareExpiryError,
+  DuplicateShareError,
+  ShareNotFoundError,
+  ShareAlreadyStoppedError,
+} from "../errors.js";
 
 /**
  * UTC, or an IANA name of two or three parts. The name is checked for its form
@@ -28,13 +43,7 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
     setTimeZone: scopes.global({
       description: 'Set the time zone that "our time" means',
       input: SetTimeZoneInput,
-      errors: {
-        InvalidTimeZoneError: {
-          code: "INVALID_TIME_ZONE",
-          description:
-            "The time zone must be UTC or an IANA name of two or three parts",
-        },
-      },
+      errors: [InvalidTimeZoneError],
       reduce(state, _input, { action, errors: { InvalidTimeZoneError } }) {
         const { timeZone } = action.input;
         if (!TIME_ZONE_NAME.test(timeZone))
@@ -47,12 +56,7 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
     setDueWindow: scopes.global({
       description: "Set how many days ahead count as due soon",
       input: SetDueWindowInput,
-      errors: {
-        InvalidDueWindowError: {
-          code: "INVALID_DUE_WINDOW",
-          description: "The due window must be between 1 and 90 days",
-        },
-      },
+      errors: [InvalidDueWindowError],
       reduce(state, _input, { action, errors: { InvalidDueWindowError } }) {
         const { days } = action.input;
         if (days < 1 || days > 90)
@@ -66,12 +70,7 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
       description:
         "Set the vault drive that links to notes and sources point at",
       input: SetVaultDriveInput,
-      errors: {
-        VaultDriveRequiredError: {
-          code: "VAULT_DRIVE_REQUIRED",
-          description: "The vault drive needs an id",
-        },
-      },
+      errors: [VaultDriveRequiredError],
       reduce(state, _input, { action, errors: { VaultDriveRequiredError } }) {
         const { driveId } = action.input;
         if (driveId.trim() === "")
@@ -83,12 +82,7 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
       description:
         "Set how many months personal data is kept after a relationship closes",
       input: SetRetentionInput,
-      errors: {
-        InvalidRetentionError: {
-          code: "INVALID_RETENTION",
-          description: "The retention period must be at least one month",
-        },
-      },
+      errors: [InvalidRetentionError],
       reduce(state, _input, { action, errors: { InvalidRetentionError } }) {
         const { months } = action.input;
         if (months < 1)
@@ -102,16 +96,7 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
       description:
         "Set the target for one measure in one quarter; a target already set for both is changed, keeping its id",
       input: SetTargetInput,
-      errors: {
-        InvalidQuarterError: {
-          code: "INVALID_QUARTER",
-          description: "The quarter is not written like 2026-Q4",
-        },
-        NegativeTargetError: {
-          code: "NEGATIVE_TARGET",
-          description: "The target is below zero",
-        },
-      },
+      errors: [InvalidQuarterError, NegativeTargetError],
       reduce(
         state,
         _input,
@@ -134,12 +119,7 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
     removeTarget: scopes.global({
       description: "Remove a target",
       input: RemoveTargetInput,
-      errors: {
-        TargetNotFoundError: {
-          code: "TARGET_NOT_FOUND",
-          description: "No target has this id",
-        },
-      },
+      errors: [TargetNotFoundError],
       reduce(state, _input, { action, errors: { TargetNotFoundError } }) {
         // Settings saved before targets existed have no list yet.
         const targets = state.targets ?? [];
@@ -152,24 +132,12 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
     createShare: scopes.global({
       description: "Share a record by link",
       input: CreateShareInput,
-      errors: {
-        InvalidShareSecretError: {
-          code: "INVALID_SHARE_SECRET",
-          description: "The fingerprint is not a SHA-256 in hexadecimal",
-        },
-        NotShareableError: {
-          code: "NOT_SHAREABLE",
-          description: "This kind of record can't be shared by link",
-        },
-        InvalidShareExpiryError: {
-          code: "INVALID_SHARE_EXPIRY",
-          description: "The link runs out before it is made",
-        },
-        DuplicateShareError: {
-          code: "DUPLICATE_SHARE",
-          description: "A share has this id already",
-        },
-      },
+      errors: [
+        InvalidShareSecretError,
+        NotShareableError,
+        InvalidShareExpiryError,
+        DuplicateShareError,
+      ],
       reduce(
         state,
         _input,
@@ -243,16 +211,7 @@ export const bdSettingsPreferences = bdSettingsModel.module("preferences", {
     revokeShare: scopes.global({
       description: "Stop sharing a record",
       input: RevokeShareInput,
-      errors: {
-        ShareNotFoundError: {
-          code: "SHARE_NOT_FOUND",
-          description: "No share has this id",
-        },
-        ShareAlreadyStoppedError: {
-          code: "SHARE_ALREADY_STOPPED",
-          description: "The link was already stopped",
-        },
-      },
+      errors: [ShareNotFoundError, ShareAlreadyStoppedError],
       reduce(
         state,
         _input,

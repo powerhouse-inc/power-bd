@@ -13,7 +13,14 @@ import {
   UpdateProofCaseInput,
 } from "../definition.js";
 import type { PlaybookState } from "../schema.js";
-import { ProofCaseNotFoundError } from "../errors.js";
+import {
+  ProofCaseNotFoundError,
+  DuplicateProofCaseIdError,
+  DuplicateEvidenceIdError,
+  EvidenceNotFoundError,
+  ComparableAlreadyLinkedError,
+  ComparableNotLinkedError,
+} from "../errors.js";
 
 function findProofCase(state: PlaybookState, id: string) {
   const proofCase = state.proofCases.find((candidate) => candidate.id === id);
@@ -29,12 +36,7 @@ export const playbookProofs = playbookModel.module("proofs", {
     addProofCase: scopes.global({
       description: "Add a proof case, saying whether it may be named publicly",
       input: AddProofCaseInput,
-      errors: {
-        DuplicateProofCaseIdError: {
-          code: "DUPLICATE_PROOF_CASE_ID",
-          description: "A proof case with this id already exists",
-        },
-      },
+      errors: [DuplicateProofCaseIdError],
       reduce(state, _input, { action, errors: { DuplicateProofCaseIdError } }) {
         const { id, title, summary, mayBeNamedPublicly } = action.input;
         if (state.proofCases.some((proofCase) => proofCase.id === id))
@@ -55,12 +57,7 @@ export const playbookProofs = playbookModel.module("proofs", {
       description:
         "Change a proof case's title or summary, or whether it may be named publicly",
       input: UpdateProofCaseInput,
-      errors: {
-        ProofCaseNotFoundError: {
-          code: "PROOF_CASE_NOT_FOUND",
-          description: "No proof case has this id",
-        },
-      },
+      errors: [ProofCaseNotFoundError],
       reduce(state, _input, { action }) {
         const { id, title, summary, mayBeNamedPublicly } = action.input;
         const proofCase = state.proofCases.find(
@@ -77,12 +74,7 @@ export const playbookProofs = playbookModel.module("proofs", {
     removeProofCase: scopes.global({
       description: "Remove a proof case, and unlink it from all positioning",
       input: RemoveProofCaseInput,
-      errors: {
-        ProofCaseNotFoundError: {
-          code: "PROOF_CASE_NOT_FOUND",
-          description: "No proof case has this id",
-        },
-      },
+      errors: [ProofCaseNotFoundError],
       reduce(state, _input, { action }) {
         const proofCase = findProofCase(state, action.input.id);
         state.proofCases.splice(state.proofCases.indexOf(proofCase), 1);
@@ -95,16 +87,7 @@ export const playbookProofs = playbookModel.module("proofs", {
     addProofEvidence: scopes.global({
       description: "Point a proof case at a vault note or source that backs it",
       input: AddProofEvidenceInput,
-      errors: {
-        ProofCaseNotFoundError: {
-          code: "PROOF_CASE_NOT_FOUND",
-          description: "No proof case has this id",
-        },
-        DuplicateEvidenceIdError: {
-          code: "DUPLICATE_EVIDENCE_ID",
-          description: "The proof case already has this evidence",
-        },
-      },
+      errors: [ProofCaseNotFoundError, DuplicateEvidenceIdError],
       reduce(state, _input, { action, errors: { DuplicateEvidenceIdError } }) {
         const { proofCaseId, evidenceId, title } = action.input;
         const proofCase = findProofCase(state, proofCaseId);
@@ -118,16 +101,7 @@ export const playbookProofs = playbookModel.module("proofs", {
     removeProofEvidence: scopes.global({
       description: "Take evidence off a proof case",
       input: RemoveProofEvidenceInput,
-      errors: {
-        ProofCaseNotFoundError: {
-          code: "PROOF_CASE_NOT_FOUND",
-          description: "No proof case has this id",
-        },
-        EvidenceNotFoundError: {
-          code: "EVIDENCE_NOT_FOUND",
-          description: "The proof case has no evidence with this id",
-        },
-      },
+      errors: [ProofCaseNotFoundError, EvidenceNotFoundError],
       reduce(state, _input, { action, errors: { EvidenceNotFoundError } }) {
         const { proofCaseId, evidenceId } = action.input;
         const proofCase = findProofCase(state, proofCaseId);
@@ -143,16 +117,12 @@ export const playbookProofs = playbookModel.module("proofs", {
       description:
         "Point a proof case at a comparable, a vault note, that supports it",
       input: LinkProofComparableInput,
-      errors: {
-        ProofCaseNotFoundError: {
-          code: "PROOF_CASE_NOT_FOUND",
-          description: "No proof case has this id",
-        },
-        ComparableAlreadyLinkedError: {
-          code: "COMPARABLE_ALREADY_LINKED",
-          description: "The proof case already links to this comparable",
-        },
-      },
+      errors: [
+        ProofCaseNotFoundError,
+        ComparableAlreadyLinkedError.describe(
+          "The proof case already links to this comparable",
+        ),
+      ],
       reduce(
         state,
         _input,
@@ -174,16 +144,12 @@ export const playbookProofs = playbookModel.module("proofs", {
     unlinkProofComparable: scopes.global({
       description: "Take a comparable off a proof case",
       input: UnlinkProofComparableInput,
-      errors: {
-        ProofCaseNotFoundError: {
-          code: "PROOF_CASE_NOT_FOUND",
-          description: "No proof case has this id",
-        },
-        ComparableNotLinkedError: {
-          code: "COMPARABLE_NOT_LINKED",
-          description: "The proof case does not link to this comparable",
-        },
-      },
+      errors: [
+        ProofCaseNotFoundError,
+        ComparableNotLinkedError.describe(
+          "The proof case does not link to this comparable",
+        ),
+      ],
       reduce(state, _input, { action, errors: { ComparableNotLinkedError } }) {
         const { proofCaseId, comparableId } = action.input;
         const proofCase = findProofCase(state, proofCaseId);

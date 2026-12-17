@@ -2,17 +2,14 @@
  * WARNING: DO NOT EDIT
  * This file is auto-generated and updated by codegen
  */
-import type { EditorModule } from "document-model";
-import type {
-  BdSettingsAction,
-  BdSettingsDocument,
-} from "document-models/bd-settings";
+import type * as documentModelTypes from "document-model";
 import { lazy } from "react";
+import type { BdSettings as documentModel } from "../../document-models/bd-settings/index.js";
 
 /** Document editor module for the "powerbd/settings" document type */
-export const BdSettingsEditor: EditorModule<
-  BdSettingsDocument,
-  BdSettingsAction
+export const BdSettingsEditor: documentModelTypes.EditorModule<
+  documentModelTypes.DocumentOf<typeof documentModel>,
+  documentModelTypes.ActionOf<typeof documentModel>
 > = {
   Component: lazy(() => import("./editor.js")),
   documentTypes: ["powerbd/settings"],

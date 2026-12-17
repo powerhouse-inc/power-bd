@@ -1,34 +1,61 @@
 /**
- * Error classes of version 1 of Investor List that code outside
- * the reducers declaring them throws or imports, kept from the generated
- * code. A reducer throws the classes its operation's context passes in errors.
+ * The operation errors of version 1 of powerbd/investor-list.
+ * Each operation lists the errors it throws.
  */
-export type ErrorCode =
-  | "REPEATED_ROW_ID"
-  | "DUPLICATE_ROW_ID"
-  | "ROW_NAME_REQUIRED"
-  | "ROW_NOT_FOUND"
-  | "ROW_ENGAGED"
-  | "EXCLUSION_REASON_REQUIRED"
-  | "COMPARABLE_ALREADY_LINKED"
-  | "COMPARABLE_NOT_LINKED"
-  | "ORGANISATION_REQUIRED"
-  | "LEAD_REQUIRED";
+import { ph } from "document-model";
 
-export interface ReducerError {
-  errorCode: ErrorCode;
-}
+export const RowNotFoundError = ph.error("RowNotFoundError", {
+  code: "ROW_NOT_FOUND",
+  description: "No row has this id",
+});
 
-export class RowNotFoundError extends Error implements ReducerError {
-  errorCode = "ROW_NOT_FOUND" as ErrorCode;
-  constructor(message = "RowNotFoundError") {
-    super(message);
-  }
-}
+export const RowEngagedError = ph.error("RowEngagedError", {
+  code: "ROW_ENGAGED",
+  description: "An engaged row is final",
+});
 
-export class RowEngagedError extends Error implements ReducerError {
-  errorCode = "ROW_ENGAGED" as ErrorCode;
-  constructor(message = "RowEngagedError") {
-    super(message);
-  }
-}
+export const RepeatedRowIdError = ph.error("RepeatedRowIdError", {
+  code: "REPEATED_ROW_ID",
+  description: "The same row id appears more than once in the batch",
+});
+
+export const DuplicateRowIdError = ph.error("DuplicateRowIdError", {
+  code: "DUPLICATE_ROW_ID",
+  description: "A row with this id already exists",
+});
+
+export const RowNameRequiredError = ph.error("RowNameRequiredError", {
+  code: "ROW_NAME_REQUIRED",
+  description: "A row needs its organisation's name",
+});
+
+export const ExclusionReasonRequiredError = ph.error(
+  "ExclusionReasonRequiredError",
+  {
+    code: "EXCLUSION_REASON_REQUIRED",
+    description: "Excluding a row needs a reason",
+  },
+);
+
+export const ComparableAlreadyLinkedError = ph.error(
+  "ComparableAlreadyLinkedError",
+  {
+    code: "COMPARABLE_ALREADY_LINKED",
+    description: "The row already links to this comparable",
+  },
+);
+
+export const ComparableNotLinkedError = ph.error("ComparableNotLinkedError", {
+  code: "COMPARABLE_NOT_LINKED",
+  description: "The row does not link to this comparable",
+});
+
+export const OrganisationRequiredError = ph.error("OrganisationRequiredError", {
+  code: "ORGANISATION_REQUIRED",
+  description: "Engaging a row needs its organisation",
+});
+
+export const LeadRequiredError = ph.error("LeadRequiredError", {
+  code: "LEAD_REQUIRED",
+  description: "Engaging a row needs its investor lead",
+});
