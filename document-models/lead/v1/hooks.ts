@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { LeadAction, LeadDocument } from "document-models/lead/v1";
-import { assertIsLeadDocument, isLeadDocument } from "./gen/document-schema.js";
+import type { LeadAction, LeadDocument } from "./names.js";
+import { assertIsLeadDocument, isLeadDocument } from "./names.js";
 
 /** Hook to get a Lead document by its id */
 export function useLeadDocumentById(

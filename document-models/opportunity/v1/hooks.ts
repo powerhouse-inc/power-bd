@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  OpportunityAction,
-  OpportunityDocument,
-} from "document-models/opportunity/v1";
-import {
-  assertIsOpportunityDocument,
-  isOpportunityDocument,
-} from "./gen/document-schema.js";
+import type { OpportunityAction, OpportunityDocument } from "./names.js";
+import { assertIsOpportunityDocument, isOpportunityDocument } from "./names.js";
 
 /** Hook to get a Opportunity document by its id */
 export function useOpportunityDocumentById(

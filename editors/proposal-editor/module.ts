@@ -2,15 +2,15 @@
  * WARNING: DO NOT EDIT
  * This file is auto-generated and updated by codegen
  */
-import type { EditorModule } from "document-model";
-import type {
-  ProposalAction,
-  ProposalDocument,
-} from "document-models/proposal";
+import type * as documentModelTypes from "document-model";
 import { lazy } from "react";
+import type { Proposal as documentModel } from "../../document-models/proposal/index.js";
 
 /** Document editor module for the "powerbd/proposal" document type */
-export const ProposalEditor: EditorModule<ProposalDocument, ProposalAction> = {
+export const ProposalEditor: documentModelTypes.EditorModule<
+  documentModelTypes.DocumentOf<typeof documentModel>,
+  documentModelTypes.ActionOf<typeof documentModel>
+> = {
   Component: lazy(() => import("./editor.js")),
   documentTypes: ["powerbd/proposal"],
   config: {

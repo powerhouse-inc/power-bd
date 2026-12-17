@@ -1,7 +1,3 @@
-/**
- * WARNING: DO NOT EDIT
- * This file is auto-generated and updated by codegen
- */
 import type { DocumentDispatch } from "@powerhousedao/reactor-browser";
 import {
   useDocumentById,
@@ -9,14 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type {
-  ProposalAction,
-  ProposalDocument,
-} from "document-models/proposal/v1";
-import {
-  assertIsProposalDocument,
-  isProposalDocument,
-} from "./gen/document-schema.js";
+import type { ProposalAction, ProposalDocument } from "./names.js";
+import { assertIsProposalDocument, isProposalDocument } from "./names.js";
 
 /** Hook to get a Proposal document by its id */
 export function useProposalDocumentById(
