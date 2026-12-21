@@ -18,7 +18,7 @@ import {
 } from "../../kit/vault/index.js";
 
 /** The vault package's knowledge-graph subgraph, served next to its Switchboard's GraphQL. */
-const KNOWLEDGE_GRAPH = "knowledgeGraph";
+export const KNOWLEDGE_GRAPH = "knowledge-graph";
 
 /**
  * Reads the vault as the person signed in to Connect: the vault drive's
