@@ -14,16 +14,15 @@ import { bdHistoryTools, factsOf, RECENT_CHANGES_TOOL, RECORD_HISTORY_TOOL } fro
 import type { OperationLike, RecordFacts } from "../../editors/power-bd/kit/chat/history.js";
 import { CALENDAR, LEADS, MARKETS, REPORTS, SLIPPING } from "../../editors/power-bd/kit/chat/instructions.js";
 import { redactToolResult } from "../../editors/power-bd/kit/chat/redact.js";
-
-export interface AssistantContext {
-  driveId: string;
-  /** The types of records the bot was let into; null for all. */
-  types: readonly string[] | null;
-  /** A query to a subgraph by name, or to the Switchboard's own documents (null). Rejects on any error. */
-  ask(subgraph: string | null, query: string, variables?: Record<string, unknown>): Promise<Record<string, unknown>>;
-  /** What the asking app calls these people, by lowercase address. */
-  names(addresses: readonly string[]): Promise<ReadonlyMap<string, string>>;
-}
+import {
+  isOpen,
+  itemsOf,
+  nodesOf,
+  operationsOf,
+  SETTINGS,
+  typesById,
+  type AssistantContext,
+} from "./assistant-records.js";
 
 export interface StoredRecord {
   id: string;
@@ -34,56 +33,13 @@ export interface StoredRecord {
 
 const REGISTRY = Symbol.for("powerhouse.assistants");
 const PACKAGE = "@powerhousedao/power-bd";
-const SETTINGS = "powerbd/settings";
-/** Records read in one request; a space holds hundreds. */
-const MOST_RECORDS = 5000;
 /** As many changes as the history tool ever shows. */
 const MOST_CHANGES = 30;
 
-interface Item {
-  id: string;
-  documentType: string;
-  name: string | null;
-  createdAtUtcIso: string;
-  lastModifiedAtUtcIso: string;
-  revisionsList: { scope: string; revision: number }[];
-  state: unknown;
-}
-
-const ITEMS = `query Records($driveId: String!, $type: String!) {
-  findDocuments(search: { parentId: $driveId, type: $type }, paging: { limit: ${MOST_RECORDS} }) {
-    items { id documentType name createdAtUtcIso lastModifiedAtUtcIso revisionsList { scope revision } state }
-  }
-}`;
-const itemsOf = async (ctx: AssistantContext, type: string): Promise<Item[]> => {
-  const { findDocuments } = await ctx.ask(null, ITEMS, { driveId: ctx.driveId, type });
-  return (findDocuments as { items: Item[] }).items;
-};
-
-/** The records the space still holds; the Switchboard also finds ones that were removed from it. */
-async function nodesOf(ctx: AssistantContext): Promise<Map<string, string>> {
-  const { document } = await ctx.ask(
-    null,
-    `query Space($id: String!) { document(idOrSlug: $id) { document { state } } }`,
-    { id: ctx.driveId },
-  );
-  type Node = { id: string; kind: string; documentType?: string };
-  const { state } = (document as { document: { state: { global: { nodes: Node[] } } } }).document;
-  return new Map(
-    state.global.nodes.flatMap(({ id, kind, documentType }) =>
-      kind === "file" && documentType ? [[id, documentType] as const] : [],
-    ),
-  );
-}
-
 /** Every record the bot may read. The settings are never one of them. */
 async function recordsOf(ctx: AssistantContext): Promise<RecordFacts[]> {
-  const nodes = await nodesOf(ctx);
-  const types = new Set(
-    [...nodes.values()].filter(
-      (type) => type.startsWith("powerbd/") && type !== SETTINGS && (ctx.types?.includes(type) ?? true),
-    ),
-  );
+  const nodes = typesById(await nodesOf(ctx));
+  const types = new Set([...nodes.values()].filter((type) => isOpen(ctx, type)));
   const items = await Promise.all([...types].map((type) => itemsOf(ctx, type)));
   return items
     .flat()
@@ -101,23 +57,6 @@ async function recordsOf(ctx: AssistantContext): Promise<RecordFacts[]> {
         state,
       }),
     );
-}
-
-async function operationsOf(ctx: AssistantContext, id: string, since: number): Promise<OperationLike[]> {
-  const { document } = await ctx.ask(
-    null,
-    `query History($id: String!, $since: Int) {
-      document(idOrSlug: $id) {
-        document {
-          operations(filter: { scopes: ["global"], sinceRevision: $since }, paging: { limit: ${MOST_CHANGES} }) {
-            items { index timestampUtcMs error action { type input context { signer { user { address } app { name } } } } }
-          }
-        }
-      }
-    }`,
-    { id, since },
-  );
-  return (document as { document: { operations: { items: OperationLike[] } } }).document.operations.items;
 }
 
 /** The team's names from the settings, of which a bot learns nothing else, then the asking app's. */
@@ -146,7 +85,7 @@ async function run(name: string, args: Record<string, unknown>, ctx: AssistantCo
   if (name === RECORD_HISTORY_TOOL && !one)
     return { text: "That isn't the id of a record you can read here.", documents: [] };
   // Read before the tool runs, since it asks for names one by one.
-  const operations = one ? await operationsOf(ctx, one.documentId, Math.max(0, one.revision - MOST_CHANGES)) : [];
+  const operations = one ? await operationsOf(ctx, one.documentId, Math.max(0, one.revision - MOST_CHANGES), MOST_CHANGES) : [];
   const nameFor = await namesFor(ctx, operations);
   const tools = bdHistoryTools(
     {

@@ -1,6 +1,7 @@
 /** What Power BD offers an AI of another app: its history tools through the caller's own `ask`, and what it withholds. */
 import { describe, expect, it } from "vitest";
-import { assistant, offerAssistant, type AssistantContext } from "./assistant.js";
+import { assistant, offerAssistant } from "./assistant.js";
+import type { AssistantContext } from "./assistant-records.js";
 
 const MIRA = "0x1111111111111111111111111111111111111111";
 const TOM = "0x2222222222222222222222222222222222222222";
@@ -35,6 +36,7 @@ function question(types: string[] | null = ["powerbd/lead"], broken = false) {
   const ctx: AssistantContext = {
     driveId: "bd-1",
     types,
+    now: Date.parse("2026-12-26T10:00:00.000Z"),
     names: () => Promise.resolve(new Map([[TOM, "Tom Reed"]])),
     ask: (subgraph, query, variables = {}) => {
       expect(subgraph).toBeNull();
