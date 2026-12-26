@@ -7,13 +7,15 @@
  * globalThis, a Map by package name), so neither side imports the other. Who
  * uses it checks who may read the space, reads the records itself, and passes
  * `ask`: queries to this Switchboard, in process, with the access of the
- * person it answers for. Nothing here writes.
+ * person it answers for. The tools only read; what changes a record is offered
+ * apart from them, as `changes` (assistant-changes.ts).
  */
 import { z } from "zod";
 import { bdHistoryTools, factsOf, RECENT_CHANGES_TOOL, RECORD_HISTORY_TOOL } from "../../editors/power-bd/kit/chat/history-tools.js";
 import type { OperationLike, RecordFacts } from "../../editors/power-bd/kit/chat/history.js";
 import { CALENDAR, LEADS, MARKETS, REPORTS, SLIPPING } from "../../editors/power-bd/kit/chat/instructions.js";
 import { redactToolResult } from "../../editors/power-bd/kit/chat/redact.js";
+import { CHANGES } from "./assistant-changes.js";
 import {
   isOpen,
   itemsOf,
@@ -145,6 +147,8 @@ export const assistant = {
     reads: true,
     run: (args: Record<string, unknown>, ctx: AssistantContext) => run(name, args, ctx),
   })),
+  /** What a bot may offer to change; each only where an administrator turned it on. */
+  changes: CHANGES,
   /** Confidential items stay out of every AI (K3): of each, only that it is there. */
   clean: (records: readonly StoredRecord[]) =>
     Promise.resolve(
