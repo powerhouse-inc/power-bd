@@ -1,0 +1,125 @@
+/** What Power BD offers an AI of another app: its history tools through the caller's own `ask`, and what it withholds. */
+import { describe, expect, it } from "vitest";
+import { assistant, offerAssistant, type AssistantContext } from "./assistant.js";
+
+const MIRA = "0x1111111111111111111111111111111111111111";
+const TOM = "0x2222222222222222222222222222222222222222";
+
+const item = (id: string, documentType: string, global: object, revision = 2) => ({
+  id,
+  documentType,
+  name: id,
+  createdAtUtcIso: "2026-12-01T08:00:00.000Z",
+  lastModifiedAtUtcIso: "2026-12-20T08:00:00.000Z",
+  revisionsList: [{ scope: "global", revision }],
+  state: { global },
+});
+const ITEMS = [
+  item("lead-1", "powerbd/lead", { name: "Marnoble: pilot" }),
+  item("lead-gone", "powerbd/lead", { name: "Removed" }),
+  item("contact-1", "powerbd/contact", { name: "Marnoble" }),
+  item("settings", "powerbd/settings", { teamMembers: [{ address: MIRA, name: "Mira Holt" }], shares: ["a secret"] }),
+];
+const operation = (index: number, type: string, input: object, address?: string) => ({
+  index,
+  timestampUtcMs: "2026-12-20T08:00:00.000Z",
+  action: { type, input, context: address ? { signer: { user: { address }, app: { name: "Connect" } } } : {} },
+});
+const OPERATIONS = [
+  operation(0, "ADD_CONFIDENTIAL_ITEM", { text: "quicksilver" }, MIRA),
+  operation(1, "SET_NEXT_STEP", { text: "Send the offer" }, TOM),
+];
+
+function question(types: string[] | null = ["powerbd/lead"], broken = false) {
+  const read: string[] = [];
+  const ctx: AssistantContext = {
+    driveId: "bd-1",
+    types,
+    names: () => Promise.resolve(new Map([[TOM, "Tom Reed"]])),
+    ask: (subgraph, query, variables = {}) => {
+      expect(subgraph).toBeNull();
+      if (broken) return Promise.reject(new Error("down"));
+      if (query.includes("query Records")) {
+        read.push(String(variables.type));
+        return Promise.resolve({ findDocuments: { items: ITEMS.filter((i) => i.documentType === variables.type) } });
+      }
+      if (query.includes("query Space")) {
+        const nodes = ITEMS.filter(({ id }) => id !== "lead-gone").map(({ id, documentType }) => ({
+          ...{ id, documentType, kind: "file" },
+        }));
+        return Promise.resolve({ document: { document: { state: { global: { nodes } } } } });
+      }
+      read.push(`history of ${String(variables.id)}`);
+      return Promise.resolve({ document: { document: { operations: { items: OPERATIONS } } } });
+    },
+  };
+  const run = (name: string, args: Record<string, unknown> = {}) => {
+    const tool = assistant.tools.find((t) => t.name === name);
+    if (!tool) throw new Error(`no tool ${name}`);
+    return tool.run(args, ctx);
+  };
+  return { read, run };
+}
+
+describe("what Power BD offers", () => {
+  it("is left in the shared registry and only reads", () => {
+    const shared = globalThis as { [key: symbol]: Map<string, unknown> | undefined };
+    offerAssistant();
+    offerAssistant();
+    expect([...(shared[Symbol.for("powerhouse.assistants")]?.keys() ?? [])]).toEqual(["@powerhousedao/power-bd"]);
+    shared[Symbol.for("powerhouse.assistants")] = undefined;
+    expect(assistant.tools.map(({ name, reads }) => [name, reads])).toEqual([
+      ["getRecentChanges", true],
+      ["getRecordHistory", true],
+    ]);
+    expect(assistant.tools[1].parameters).toMatchObject({ type: "object", required: ["documentId"] });
+  });
+
+  it("speaks of nothing that only the app's own chat has", () => {
+    expect(assistant.instructions).not.toMatch(/getDocument|vault|auto-approve|\[\[/i);
+    expect(assistant.instructions).toContain("Next step overdue");
+  });
+
+  it("says what changed among the records that the bot was let into", async () => {
+    const { read, run } = question();
+    const { text, documents } = await run("getRecentChanges", { since: "2026-12-10" });
+    expect(JSON.parse(text)).toMatchObject({ matching: 1, records: [{ title: "Marnoble: pilot", addedSince: false }] });
+    expect(documents).toEqual([{ id: "lead-1", title: "Marnoble: pilot" }]);
+    expect(read).toEqual(["powerbd/lead"]);
+  });
+
+  it("says who changed a record by name, without confidential text", async () => {
+    const { text, documents } = await question().run("getRecordHistory", { documentId: "lead-1" });
+    expect(text).toContain('"by":"Tom Reed"');
+    expect(text).toContain('"by":"Mira Holt"');
+    expect(text).toContain("Send the offer");
+    expect(text).not.toMatch(/quicksilver|a secret/);
+    expect(documents).toEqual([{ id: "lead-1", title: "Marnoble: pilot" }]);
+  });
+
+  it.each(["contact-1", "settings", "lead-gone", "bd-1", "elsewhere"])("reads no history of %s", async (documentId) => {
+    const { read, run } = question();
+    await expect(run("getRecordHistory", { documentId })).resolves.toEqual({
+      text: "That isn't the id of a record you can read here.",
+      documents: [],
+    });
+    expect(read).toEqual(["powerbd/lead"]);
+  });
+
+  it("never lets the settings in, even where all is open", async () => {
+    const { text } = await question(null).run("getRecentChanges");
+    expect(text).toContain("Marnoble");
+    expect(text).not.toContain("settings");
+  });
+
+  it("fails when the space can't be read", async () => {
+    await expect(question(null, true).run("getRecentChanges")).rejects.toThrow("down");
+  });
+
+  it("withholds confidential items from a record", async () => {
+    const state = { title: "Marnoble", content: ["x"], confidentialItems: [{ id: "c", text: "quicksilver" }] };
+    const [cleaned] = await assistant.clean([{ id: "lead-1", type: "powerbd/lead", name: "Marnoble", state }]);
+    expect(cleaned).toMatchObject({ id: "lead-1", state: { title: "Marnoble", confidentialItems: { withheld: 1 } } });
+    expect(JSON.stringify(cleaned)).not.toContain("quicksilver");
+  });
+});

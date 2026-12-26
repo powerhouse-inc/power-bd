@@ -1,3 +1,4 @@
+import { offerAssistant } from "./assistant.js";
 import { registerSharedRoute, SHARED_ROUTE } from "./lib.js";
 import {
   Subgraph,
@@ -22,6 +23,7 @@ export class SharedRecordsSubgraph extends Subgraph {
   #route: ScopedRouteHandle | undefined;
 
   override onSetup(): Promise<void> {
+    offerAssistant();
     try {
       this.#route = registerSharedRoute(this.http, (id) =>
         this.readClient.get(id),
