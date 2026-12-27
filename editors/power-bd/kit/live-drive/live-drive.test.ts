@@ -94,6 +94,53 @@ describe("a drive's live copy", () => {
     });
   });
 
+  it("keeps the person's own changes that were saved while it read everything again", async () => {
+    const { state, source } = server([file("a"), file("b")], { a: 1, b: 1 });
+    const live = createLiveDrive("drive", source);
+    await live.refresh();
+
+    // The records come back as they were before the person's changes.
+    let answer: (documents: PHDocument[]) => void = () => undefined;
+    const getMany = source.getMany as ReturnType<typeof vi.fn>;
+    getMany.mockImplementationOnce(
+      () => new Promise<PHDocument[]>((resolve) => (answer = resolve)),
+    );
+    const reading = live.refresh();
+    await vi.waitFor(() => expect(getMany).toHaveBeenCalledTimes(2));
+
+    // Meanwhile they change "a", add "c" and remove "b".
+    await live.write("a", []);
+    state.records.c = 1;
+    (source.execute as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      doc("drive", 2, { nodes: [file("a"), file("c")] }),
+    );
+    await live.write("drive", []);
+
+    answer([doc("a", 1), doc("b", 1)]);
+    await reading;
+    const { documents, nodes } = live.getSnapshot();
+    expect(nodes?.map((n) => n.id)).toEqual(["a", "c"]);
+    expect(
+      documents?.map((d) => [d.header.id, d.header.revision.global]),
+    ).toEqual([
+      ["a", 9],
+      ["c", 1],
+    ]);
+  });
+
+  it("reads the records again even when the tree it got is behind its own", async () => {
+    const { state, source } = server([file("a")], { a: 1 });
+    const live = createLiveDrive("drive", source);
+    await live.refresh();
+    (source.execute as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      doc("drive", 5, { nodes: [file("a")] }),
+    );
+    await live.write("drive", []);
+    state.records.a = 4;
+    await live.refresh();
+    expect(live.getSnapshot().byId.get("a")?.header.revision.global).toBe(4);
+  });
+
   it("keeps what it showed when a later read fails", async () => {
     const { source } = server([file("a")], { a: 1 });
     const live = createLiveDrive("drive", source);

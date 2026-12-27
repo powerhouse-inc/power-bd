@@ -126,16 +126,13 @@ describe("keepCurrent", () => {
     h.stop();
   });
 
-  it("uses the 30-minute safety net while visible and healthy, and 1-minute polling when the feed is down", () => {
+  it("checks every 5 minutes while the feed is up, since it reconnects without a word, and every minute while it is down", () => {
     vi.useFakeTimers();
     const h = harness(true);
 
-    // 5 minutes (the old interval) does not trigger a refresh while the feed is up.
-    vi.advanceTimersByTime(5 * 60_000);
+    vi.advanceTimersByTime(4 * 60_000);
     expect(h.refresh).toHaveBeenCalledTimes(0);
-
-    // 30 minutes triggers 1 safety-net refresh.
-    vi.advanceTimersByTime(SAFETY_NET_MS - 5 * 60_000);
+    vi.advanceTimersByTime(60_000);
     expect(h.refresh).toHaveBeenCalledTimes(1);
 
     // When the feed goes down, polls every minute while visible.
@@ -143,9 +140,9 @@ describe("keepCurrent", () => {
     vi.advanceTimersByTime(FEED_DOWN_MS);
     expect(h.refresh).toHaveBeenCalledTimes(2);
 
-    // A live event marks the feed healthy again, returning to the 30-minute cadence.
+    // A live event marks the feed healthy again, returning to the slower cadence.
     h.emitEvent();
-    vi.advanceTimersByTime(5 * 60_000);
+    vi.advanceTimersByTime(4 * 60_000);
     expect(h.refresh).toHaveBeenCalledTimes(2);
 
     // Returning from a brief hide while the feed is down reconnects and refreshes.
@@ -155,6 +152,19 @@ describe("keepCurrent", () => {
     expect(h.opened).toBe(2);
     expect(h.refresh).toHaveBeenCalledTimes(3);
 
+    h.stop();
+  });
+
+  it("reads again after a sleep that began while the tab was hidden", () => {
+    vi.useFakeTimers();
+    const h = harness(true);
+    h.setVisible(false);
+    // Asleep: the clock goes on, the timers don't.
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    h.setVisible(true);
+    expect(h.active).toBe(1);
+    expect(h.opened).toBe(2);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
     h.stop();
   });
 

@@ -113,22 +113,39 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
       return d ? [d] : [];
     });
 
-  /** Takes a tree in; reads the records it lists that are not held (all when `fresh`). */
-  async function takeTree(drive: PHDocument, fresh: boolean) {
-    if (snapshot.drive && progress(drive) < progress(snapshot.drive)) return;
+  /** The held drive document, if it has come further than `drive`. */
+  const newest = (drive: PHDocument) =>
+    snapshot.drive && progress(drive) < progress(snapshot.drive)
+      ? snapshot.drive
+      : drive;
+
+  /**
+   * Takes a tree in; reads the records it lists that are not held (all when
+   * `fresh`). Reading takes a while, so what a write or an event brought in
+   * meanwhile is kept where it is newer.
+   */
+  async function takeTree(read: PHDocument, fresh: boolean) {
+    if (!fresh && newest(read) !== read) return;
+    const before = snapshot.byId;
+    const asked = fileIds(treeOf(newest(read)));
+    const wanted = fresh ? asked : asked.filter((id) => !before.has(id));
+    const fetched = wanted.length > 0 ? await source.getMany(wanted) : [];
+    const drive = newest(read);
     const nodes = treeOf(drive);
     const ids = fileIds(nodes);
-    const wanted = fresh ? ids : ids.filter((id) => !snapshot.byId.has(id));
-    const fetched = wanted.length > 0 ? await source.getMany(wanted) : [];
+    const listed = new Set(ids);
     const byId = new Map<string, PHDocument>();
     for (const id of ids) {
       const held = snapshot.byId.get(id);
       if (held) byId.set(id, held);
     }
     for (const d of fetched) {
-      const held = byId.get(d.header.id);
-      if (!held || fresh || progress(d) >= progress(held))
-        byId.set(d.header.id, d);
+      const { id } = d.header;
+      if (!listed.has(id)) continue;
+      const held = byId.get(id);
+      const untouched = held === before.get(id);
+      if (!held || (fresh && untouched) || progress(d) >= progress(held))
+        byId.set(id, d);
     }
     publish({
       status: "ready",

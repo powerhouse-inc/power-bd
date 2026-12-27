@@ -12,8 +12,12 @@
 
 /** How often the server is checked while visible and the change feed is down. */
 export const FEED_DOWN_MS = 60_000;
-/** How often the server is checked while visible and the change feed is up. */
-export const SAFETY_NET_MS = 30 * 60_000;
+/**
+ * How often the server is checked while visible and the change feed is up. The
+ * feed reconnects by itself after a dropped network or a server restart and
+ * says nothing of it, nor of the changes it missed: this is what finds them.
+ */
+export const SAFETY_NET_MS = 5 * 60_000;
 /** How long a hidden tab keeps its change feed open before disconnecting. */
 export const HIDE_CLOSE_MS = 30_000;
 /** How often the visible tab checks whether a scheduled refresh is due. */
@@ -51,6 +55,7 @@ export function keepCurrent({
   let lastRead = now();
   let stopFeed: (() => void) | undefined;
   let hideTimer: unknown;
+  let hiddenAt: number | undefined;
   let pollTimer: unknown;
   let disposed = false;
 
@@ -107,13 +112,17 @@ export function keepCurrent({
     if (visible()) {
       cancelHide();
       startPoll();
-      if (!stopFeed || down) {
+      // A sleeping computer runs no timers, so the feed may look open still.
+      const slept = hiddenAt !== undefined && now() - hiddenAt >= HIDE_CLOSE_MS;
+      hiddenAt = undefined;
+      if (!stopFeed || down || slept) {
         openFeed();
         read();
       }
       return;
     }
     stopPoll();
+    hiddenAt ??= now();
     if (stopFeed && hideTimer === undefined) {
       hideTimer = scheduleTimeout(() => {
         hideTimer = undefined;
