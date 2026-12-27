@@ -216,6 +216,7 @@ function space({ types = null as string[] | null, shared = "" } = {}) {
       const one = documents.get(id);
       return Promise.resolve({
         document: { document: one ? toItem(id, one) : null },
+        documentIncomingRelationshipEdges: { items: [{ sourceId: "bd-1" }] },
       });
     }
     if (query.includes("query Space"))

@@ -29,6 +29,8 @@ const ITEMS = [
     shares: ["a secret"],
   }),
 ];
+/** A record of another space that a member of this one put in its list. */
+const BORROWED = item("lead-elsewhere", "powerbd/lead", { name: "Not ours" });
 const operation = (
   index: number,
   type: string,
@@ -72,16 +74,21 @@ function question(types: string[] | null = ["powerbd/lead"], broken = false) {
         read.push(`record:${String(variables.id)}`);
         return Promise.resolve({
           document: {
-            document: ITEMS.find((i) => i.id === variables.id) ?? null,
+            document:
+              [...ITEMS, BORROWED].find((i) => i.id === variables.id) ?? null,
+          },
+          documentIncomingRelationshipEdges: {
+            items: [
+              { sourceId: variables.id === BORROWED.id ? "bd-2" : "bd-1" },
+            ],
           },
         });
       }
       if (query.includes("query Space")) {
-        const nodes = ITEMS.filter(({ id }) => id !== "lead-gone").map(
-          ({ id, documentType }) => ({
-            ...{ id, documentType, kind: "file" },
-          }),
-        );
+        const listed = ITEMS.filter(({ id }) => id !== "lead-gone");
+        const nodes = [...listed, BORROWED].map(({ id, documentType }) => ({
+          ...{ id, documentType, kind: "file" },
+        }));
         return Promise.resolve({
           document: { document: { state: { global: { nodes } } } },
         });
@@ -175,6 +182,17 @@ describe("what Power BD offers", () => {
       expect(read).toEqual([]);
     },
   );
+
+  it("reads no history of another space's record that this space lists", async () => {
+    const { read, run } = question();
+    await expect(
+      run("getRecordHistory", { documentId: BORROWED.id }),
+    ).resolves.toEqual({
+      text: "That isn't the id of a record you can read here.",
+      documents: [],
+    });
+    expect(read).toEqual([`record:${BORROWED.id}`]);
+  });
 
   it("treats a per-document permission denial on getRecordHistory as unreadable", async () => {
     const ctx: AssistantContext = {

@@ -52,15 +52,30 @@ export const allItemsOf = async (ctx: AssistantContext): Promise<Item[]> => {
 };
 
 const ONE_ITEM = `query Record($id: String!) {
+  documentIncomingRelationshipEdges(targetIdOrSlug: $id, relationshipType: "child") {
+    items { sourceId }
+  }
   document(idOrSlug: $id) {
     document { id documentType name createdAtUtcIso lastModifiedAtUtcIso revisionsList { scope revision } state }
   }
 }`;
+/**
+ * One record of the space, or undefined. The Switchboard must say that it lies
+ * in this drive: the drive's own list is written by its members, who could name
+ * a record of another space, which only the person asking may read.
+ */
 export const itemOf = async (
   ctx: AssistantContext,
   id: string,
 ): Promise<Item | undefined> => {
-  const { document } = await ctx.ask(null, ONE_ITEM, { id });
+  const { document, documentIncomingRelationshipEdges: edges } = await ctx.ask(
+    null,
+    ONE_ITEM,
+    { id },
+  );
+  const { items: parents } = edges as { items: { sourceId: string }[] };
+  if (!parents.some(({ sourceId }) => sourceId === ctx.driveId))
+    return undefined;
   return (document as { document?: Item | null } | null)?.document ?? undefined;
 };
 
