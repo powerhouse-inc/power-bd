@@ -27,6 +27,11 @@ export type SharedDeps = {
   getMany?: (
     ids: readonly string[],
   ) => Promise<readonly (ServedDocument | null | undefined)[]>;
+  /**
+   * The documents the server says lie in a drive. The drive's own list is
+   * written by its members, who could name a record of somebody else's space.
+   */
+  childrenOf?: (driveId: string) => Promise<ReadonlySet<string>>;
 };
 
 /** What a link may be asked for: the page, the record as Markdown, or the Markdown with the lines an AI needs first. */
@@ -106,9 +111,15 @@ export async function answerShared(
     name?: string | null;
     nodes?: DriveNode[];
   };
+  let children: ReadonlySet<string> | undefined;
+  try {
+    children = await deps.childrenOf?.(drive.header.id);
+  } catch {
+    return GONE();
+  }
   const files = new Map(
     (driveState.nodes ?? [])
-      .filter((n) => n.kind === "file")
+      .filter((n) => n.kind === "file" && (children?.has(n.id) ?? true))
       .map((n) => [n.id, n]),
   );
 

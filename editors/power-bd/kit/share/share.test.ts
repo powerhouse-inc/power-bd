@@ -2308,6 +2308,29 @@ describe("answering a link", () => {
     ).toBe(404);
   });
 
+  it("shows no record that the drive lists but the server keeps elsewhere", async () => {
+    const w = await world();
+    const all = ["settings", "opp", "funder", "coord"];
+    const asked = (children: () => Promise<ReadonlySet<string>>) =>
+      answerShared(
+        { get: w.deps.get, childrenOf: children },
+        "drive",
+        SECRET,
+        NOW,
+      );
+    expect((await asked(async () => new Set(all))).status).toBe(200);
+    // The shared record itself, then a record it names.
+    expect(
+      await asked(async () => new Set(all.filter((id) => id !== "opp"))),
+    ).toEqual(gone);
+    const page = await asked(
+      async () => new Set(all.filter((id) => id !== "coord")),
+    );
+    expect(page.status).toBe(200);
+    expect(page.html).not.toContain("Pellow Labs AG");
+    expect(await asked(() => Promise.reject(new Error("down")))).toEqual(gone);
+  });
+
   it("batches peer and report reads through getMany when available, and falls back to get on error", async () => {
     const w = await world();
     const batches: (readonly string[])[] = [];

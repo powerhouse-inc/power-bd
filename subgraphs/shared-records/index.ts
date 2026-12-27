@@ -29,6 +29,7 @@ export class SharedRecordsSubgraph extends Subgraph {
         this.http,
         (id) => this.readClient.get(id),
         (ids) => this.readClient.getMany([...ids]),
+        (driveId) => this.#childrenOf(driveId),
       );
     } catch (error) {
       // A server without package routes still serves the rest; sharing then has no page.
@@ -37,6 +38,22 @@ export class SharedRecordsSubgraph extends Subgraph {
       );
     }
     return Promise.resolve();
+  }
+
+  /** The ids of a drive's documents, from the relationships that decide who may read them. */
+  async #childrenOf(driveId: string): Promise<ReadonlySet<string>> {
+    const ids = new Set<string>();
+    let page = await this.readClient.getOutgoingRelationshipEdges(
+      driveId,
+      "child",
+      undefined,
+      { cursor: "", limit: 5000 },
+    );
+    for (;;) {
+      for (const { targetId } of page.results) ids.add(targetId);
+      if (!page.next) return ids;
+      page = await page.next();
+    }
   }
 
   override onDisconnect(): Promise<void> {

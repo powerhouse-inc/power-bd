@@ -18,16 +18,16 @@ export const SHARED_ROUTE = `${SHARED_PATH}/:drive/:secret`;
 export function registerSharedRoute(
   http: Subgraph["http"],
   read: (id: string) => Promise<unknown>,
-  readMany?: (ids: readonly string[]) => Promise<readonly unknown[]>,
+  readMany: (ids: readonly string[]) => Promise<readonly unknown[]>,
+  childrenOf: (driveId: string) => Promise<ReadonlySet<string>>,
 ): ScopedRouteHandle {
   return http.get(SHARED_ROUTE, { auth: "public" }, async (request, ctx) => {
     const answer = await answerShared(
       {
         get: async (id) => (await read(id)) as ServedDocument | undefined,
-        ...(readMany && {
-          getMany: async (ids) =>
-            (await readMany(ids)) as (ServedDocument | null | undefined)[],
-        }),
+        getMany: async (ids) =>
+          (await readMany(ids)) as (ServedDocument | null | undefined)[],
+        childrenOf,
       },
       ctx.params.drive ?? "",
       ctx.params.secret ?? "",
