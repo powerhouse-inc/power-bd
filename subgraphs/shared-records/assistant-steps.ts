@@ -10,12 +10,37 @@ import { Lead } from "document-models/lead";
 import { Opportunity } from "document-models/opportunity";
 import { deriveDocumentId, headNewDocument } from "document-model";
 import { redactToolResult } from "../../editors/power-bd/kit/chat/redact.js";
-import { topFolderId, type FolderName } from "../../editors/power-bd/kit/drive-plan.js";
-import { deleteVerdict, deleteWords, linksTo } from "../../editors/power-bd/kit/record-delete/index.js";
+import {
+  topFolderId,
+  type FolderName,
+} from "../../editors/power-bd/kit/drive-plan.js";
+import {
+  deleteVerdict,
+  deleteWords,
+  linksTo,
+} from "../../editors/power-bd/kit/record-delete/index.js";
 import { recordTitle } from "../../editors/power-bd/kit/record-name/index.js";
-import { openShare, sharesOf, type Share } from "../../editors/power-bd/kit/share/share.js";
-import { difference, type Kind, type Names, type States } from "./assistant-facts.js";
-import { nodesOf, operationsOf, SETTINGS, spaceOf, typesById, type AssistantContext, type Item, type Space } from "./assistant-records.js";
+import {
+  openShare,
+  sharesOf,
+  type Share,
+} from "../../editors/power-bd/kit/share/share.js";
+import {
+  difference,
+  type Kind,
+  type Names,
+  type States,
+} from "./assistant-facts.js";
+import {
+  nodesOf,
+  operationsOf,
+  SETTINGS,
+  spaceOf,
+  typesById,
+  type AssistantContext,
+  type Item,
+  type Space,
+} from "./assistant-records.js";
 
 export interface Action {
   type: string;
@@ -23,7 +48,13 @@ export interface Action {
 }
 export type Step =
   | { act: "add"; as: string; type: Kind; name: string; actions: Action[] }
-  | { act: "change"; id: string; type: Kind; revision: number; actions: Action[] }
+  | {
+      act: "change";
+      id: string;
+      type: Kind;
+      revision: number;
+      actions: Action[];
+    }
   | { act: "delete"; id: string; revision: number };
 
 /** All that carrying a change out needs, as JSON. */
@@ -36,7 +67,11 @@ export interface Todo {
 
 export interface ChangeContext extends AssistantContext {
   /** A mutation on this Switchboard in the name of the bot's owner. */
-  change(subgraph: string | null, mutation: string, variables?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  change(
+    subgraph: string | null,
+    mutation: string,
+    variables?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
   by: { bot: string; owner: string; asker: string; decided: string };
   changeId: string;
 }
@@ -101,7 +136,8 @@ export const fresh = (as: string) => `{new:${as}}`;
 
 /** Where the model has a text by whoever wrote it, but no field for who that was: the text ends with it. */
 const SIGNED = ["summary", "context", "notes"];
-export const isSigned = ({ input }: Action) => SIGNED.some((field) => typeof input[field] === "string");
+export const isSigned = ({ input }: Action) =>
+  SIGNED.some((field) => typeof input[field] === "string");
 const signatureOf = ({ bot, asker, decided }: ChangeContext["by"]) =>
   asker === decided
     ? `(Written by the bot ${bot} for ${asker}.)`
@@ -123,9 +159,17 @@ const filled = (action: Action, { now, id, signature }: Filling): Action => ({
   input: Object.fromEntries(
     Object.entries(action.input).map(([field, value]) => {
       if (value === NOW) return [field, now];
-      const as = typeof value === "string" ? /^\{new:([a-z]+)\}$/.exec(value)?.[1] : undefined;
+      const as =
+        typeof value === "string"
+          ? /^\{new:([a-z]+)\}$/.exec(value)?.[1]
+          : undefined;
       if (as) return [field, id(as)];
-      return [field, signature && SIGNED.includes(field) && typeof value === "string" ? `${value}\n${signature}` : value];
+      return [
+        field,
+        signature && SIGNED.includes(field) && typeof value === "string"
+          ? `${value}\n${signature}`
+          : value,
+      ];
     }),
   ),
 });
@@ -133,16 +177,28 @@ const forPlan = (now: string): Filling => ({ now, id: (as) => `new-${as}` });
 
 // ---- Trying it out ------------------------------------------------------------
 
-export const globalOf = <K extends Kind>(_type: K, item: Pick<Item, "state">) => (item.state as { global: States[K] }).global;
-export const emptyOf = <K extends Kind>(type: K) => globalOf(type, MODELS[type].utils.createDocument());
+export const globalOf = <K extends Kind>(_type: K, item: Pick<Item, "state">) =>
+  (item.state as { global: States[K] }).global;
+export const emptyOf = <K extends Kind>(type: K) =>
+  globalOf(type, MODELS[type].utils.createDocument());
 
 /** What the record says with these actions made, by the model's own rules. The first one refused is thrown, as its sentence. */
-function after<K extends Kind>(type: K, state: States[K], actions: readonly Action[]): States[K] {
+function after<K extends Kind>(
+  type: K,
+  state: States[K],
+  actions: readonly Action[],
+): States[K] {
   const model = modelOf(type);
   let document = model.utils.createDocument({ global: state as LeadGlobal });
   for (const [index, { type: name, input }] of actions.entries()) {
     if (!ACTIONS.has(name)) throw new Error("A bot can't make this change.");
-    const action = { id: String(index), type: name, input, scope: "global", timestampUtcMs: new Date(0).toISOString() };
+    const action = {
+      id: String(index),
+      type: name,
+      input,
+      scope: "global",
+      timestampUtcMs: new Date(0).toISOString(),
+    };
     document = model.reducer(document, action);
     const { error } = document.operations.global.at(-1) ?? {};
     if (error) throw new Error(sentence(error));
@@ -153,7 +209,9 @@ type LeadGlobal = States["powerbd/lead"];
 
 /** A reason as the models give it. One that lists fields is for programs. */
 const sentence = (error: string) =>
-  error.trim().startsWith("[") ? "Power BD doesn't take one of these values." : `${error.replace(/\.$/, "")}.`;
+  error.trim().startsWith("[")
+    ? "Power BD doesn't take one of these values."
+    : `${error.replace(/\.$/, "")}.`;
 
 /** A record that a change is being planned for: each action is tried out as it is added. */
 export class Draft<K extends Kind> {
@@ -170,14 +228,17 @@ export class Draft<K extends Kind> {
 
   do(type: string, input: Record<string, unknown>): void {
     const action = { type, input };
-    this.state = after(this.type, this.state, [filled(action, forPlan(this.now))]);
+    this.state = after(this.type, this.state, [
+      filled(action, forPlan(this.now)),
+    ]);
     this.actions.push(action);
   }
 }
 /** What a draft calls something new. */
 export const draftId = forPlan("").id;
 
-export const revisionOf = (item: Item) => item.revisionsList.find(({ scope }) => scope === "global")?.revision ?? 0;
+export const revisionOf = (item: Item) =>
+  item.revisionsList.find(({ scope }) => scope === "global")?.revision ?? 0;
 export const titleOf = (item: Pick<Item, "documentType" | "state" | "name">) =>
   recordTitle(item.documentType, item.state) ?? (item.name || "Untitled");
 
@@ -187,7 +248,9 @@ export const titleOf = (item: Pick<Item, "documentType" | "state" | "name">) =>
 export function isShared({ all, now }: Space, id: string): boolean {
   const shares = all
     .filter(({ header }) => header.documentType === SETTINGS)
-    .flatMap(({ state }) => sharesOf((state as { global?: { shares?: Share[] } }).global));
+    .flatMap(({ state }) =>
+      sharesOf((state as { global?: { shares?: Share[] } }).global),
+    );
   return openShare(shares, id, now) !== undefined;
 }
 
@@ -211,15 +274,32 @@ export function deleteRefusal(space: Space, id: string): string | null {
   const item = space.record(id);
   const record = space.all.find(({ header }) => header.id === id);
   const verdict = record && deleteVerdict(record, space.all, space.now);
-  if (!verdict) return "The settings, the playbook and the investor list are never deleted.";
-  if (verdict.may || verdict.why !== "linked") return deleteWords(item.documentType, verdict).refusal;
+  if (!verdict)
+    return "The settings, the playbook and the investor list are never deleted.";
+  if (verdict.may || verdict.why !== "linked")
+    return deleteWords(item.documentType, verdict).refusal;
   const open = space.all
     .filter(({ header }) => space.isOpen(header.documentType))
     .map((one) => ({ ...one, state: redactToolResult({}, one.state) }));
   const links = linksTo(record, open);
   const hidden = verdict.links.length - links.length;
-  const others = hidden > 0 ? [{ id: "", name: "", noun: hidden > 1 ? `${hidden} records that a bot can't see` : "record that a bot can't see" }] : [];
-  return deleteWords(item.documentType, { ...verdict, links: [...links, ...others] }).refusal;
+  const others =
+    hidden > 0
+      ? [
+          {
+            id: "",
+            name: "",
+            noun:
+              hidden > 1
+                ? `${hidden} records that a bot can't see`
+                : "record that a bot can't see",
+          },
+        ]
+      : [];
+  return deleteWords(item.documentType, {
+    ...verdict,
+    links: [...links, ...others],
+  }).refusal;
 }
 
 // ---- Carrying it out ----------------------------------------------------------
@@ -239,7 +319,10 @@ const DEFAULTS = `query Defaults($driveId: String!, $type: String!) {
  * Makes one change, then looks whether it is there, also when the answer was an
  * error: a change that took too long may have been made all the same.
  */
-async function made(change: Promise<unknown>, missing: () => Promise<string | null>): Promise<void> {
+async function made(
+  change: Promise<unknown>,
+  missing: () => Promise<string | null>,
+): Promise<void> {
   const error: unknown = await change.then(
     () => undefined,
     (reason: unknown) => reason,
@@ -248,13 +331,22 @@ async function made(change: Promise<unknown>, missing: () => Promise<string | nu
   try {
     why = await missing();
   } catch (cause) {
-    throw new Error("Nobody can say whether this happened: Power BD couldn't be read afterwards. Look at the record before you try again.", { cause });
+    throw new Error(
+      "Nobody can say whether this happened: Power BD couldn't be read afterwards. Look at the record before you try again.",
+      { cause },
+    );
   }
   if (why) throw new Error(why, { cause: error });
 }
 const NOT_TAKEN = "Power BD's server didn't accept it.";
 
-async function execute(ctx: ChangeContext, id: string, revision: number, name: string, actions: readonly Action[]): Promise<void> {
+async function execute(
+  ctx: ChangeContext,
+  id: string,
+  revision: number,
+  name: string,
+  actions: readonly Action[],
+): Promise<void> {
   if (actions.length === 0) return;
   const start = Date.now();
   const sent = actions.map((action, index) => ({
@@ -276,45 +368,106 @@ async function execute(ctx: ChangeContext, id: string, revision: number, name: s
 }
 
 /** An empty record with an id that is the same however often the change is carried out. */
-async function emptyDocument(ctx: ChangeContext, { as, type, name }: Extract<Step, { act: "add" }>, at: string) {
-  const { createDefaults } = await ctx.ask(null, DEFAULTS, { driveId: ctx.driveId, type });
+async function emptyDocument(
+  ctx: ChangeContext,
+  { as, type, name }: Extract<Step, { act: "add" }>,
+  at: string,
+) {
+  const { createDefaults } = await ctx.ask(null, DEFAULTS, {
+    driveId: ctx.driveId,
+    type,
+  });
   const { signaturePolicy, protocolVersions } = createDefaults as {
     signaturePolicy: "legacy" | "v2-required";
     protocolVersions: Record<string, number>;
   };
   const nonce = idFrom(ctx.changeId, as);
-  const document = headNewDocument(modelOf(type) as unknown as Parameters<typeof headNewDocument>[0], { name, id: nonce }, signaturePolicy, protocolVersions);
+  const document = headNewDocument(
+    modelOf(type) as unknown as Parameters<typeof headNewDocument>[0],
+    { name, id: nonce },
+    signaturePolicy,
+    protocolVersions,
+  );
   if (signaturePolicy === "legacy") return document;
   // The id is made from the header, so what the header holds has to be the same, too.
   const versions = document.header.protocolVersions ?? {};
-  const id = deriveDocumentId({ documentType: type, createdAtUtcIso: at, nonce, protocolVersions: versions });
-  const header = { ...document.header, id, createdAtUtcIso: at, lastModifiedAtUtcIso: at, sig: { ...document.header.sig, nonce } };
+  const id = deriveDocumentId({
+    documentType: type,
+    createdAtUtcIso: at,
+    nonce,
+    protocolVersions: versions,
+  });
+  const header = {
+    ...document.header,
+    id,
+    createdAtUtcIso: at,
+    lastModifiedAtUtcIso: at,
+    sig: { ...document.header.sig, nonce },
+  };
   return { ...document, header };
 }
 
-async function add(ctx: ChangeContext, step: Extract<Step, { act: "add" }>, at: string, known: (id: string) => void, filling: Filling) {
+async function add(
+  ctx: ChangeContext,
+  step: Extract<Step, { act: "add" }>,
+  at: string,
+  known: (id: string) => void,
+  filling: Filling,
+) {
   const document = await emptyDocument(ctx, step, at);
   const { id } = document.header;
   known(id);
-  const isThere = async () => (typesById(await nodesOf(ctx)).has(id) ? null : NOT_TAKEN);
-  await made(ctx.change(null, CREATE, { document, driveId: ctx.driveId }), isThere);
+  const isThere = async () =>
+    typesById(await nodesOf(ctx)).has(id) ? null : NOT_TAKEN;
+  await made(
+    ctx.change(null, CREATE, { document, driveId: ctx.driveId }),
+    isThere,
+  );
   const folder = topFolderId(await nodesOf(ctx), FOLDERS[step.type]);
   if (folder) {
-    const move = { type: "MOVE_NODE", input: { srcFolder: id, targetParentFolder: folder }, scope: "global" };
-    const actions = [{ ...move, id: idFrom(ctx.changeId, `${step.as}/folder`), timestampUtcMs: new Date().toISOString() }];
+    const move = {
+      type: "MOVE_NODE",
+      input: { srcFolder: id, targetParentFolder: folder },
+      scope: "global",
+    };
+    const actions = [
+      {
+        ...move,
+        id: idFrom(ctx.changeId, `${step.as}/folder`),
+        timestampUtcMs: new Date().toISOString(),
+      },
+    ];
     // In the wrong folder it is still there, and the app shows it in its place.
-    await ctx.change(null, EXECUTE, { id: ctx.driveId, actions }).catch(() => undefined);
+    await ctx
+      .change(null, EXECUTE, { id: ctx.driveId, actions })
+      .catch(() => undefined);
   }
-  await execute(ctx, id, 0, step.as, step.actions.map((action) => filled(action, filling))).catch((error: unknown) => {
+  await execute(
+    ctx,
+    id,
+    0,
+    step.as,
+    step.actions.map((action) => filled(action, filling)),
+  ).catch((error: unknown) => {
     const why = error instanceof Error ? error.message : NOT_TAKEN;
-    throw new Error(`It was added, but it is still empty. ${why}`, { cause: error });
+    throw new Error(`It was added, but it is still empty. ${why}`, {
+      cause: error,
+    });
   });
   return { id, title: step.name };
 }
 
-const NO_NAMES: Names = { person: (address) => address, title: (id) => id, personAt: (_, id) => id };
+const NO_NAMES: Names = {
+  person: (address) => address,
+  title: (id) => id,
+  personAt: (_, id) => id,
+};
 
-export async function carryOut(todo: Todo, careful: boolean, ctx: ChangeContext): Promise<{ text: string; documents: { id: string; title: string }[] }> {
+export async function carryOut(
+  todo: Todo,
+  careful: boolean,
+  ctx: ChangeContext,
+): Promise<{ text: string; documents: { id: string; title: string }[] }> {
   const space = await spaceOf(ctx);
   const ids = new Map<string, string>();
   const filling: Filling = {
@@ -326,15 +479,31 @@ export async function carryOut(todo: Todo, careful: boolean, ctx: ChangeContext)
   if (!careful) keepInside(space, todo.steps);
   for (const step of todo.steps) {
     if (step.act === "add") {
-      if (!space.isOpen(step.type)) throw new Error(`This bot isn't let into this kind of record any more: ${NOUNS[step.type]}.`);
-      after(step.type, emptyOf(step.type), step.actions.map((action) => filled(action, filling)));
+      if (!space.isOpen(step.type))
+        throw new Error(
+          `This bot isn't let into this kind of record any more: ${NOUNS[step.type]}.`,
+        );
+      after(
+        step.type,
+        emptyOf(step.type),
+        step.actions.map((action) => filled(action, filling)),
+      );
       continue;
     }
     const item = space.record(step.id);
-    if (revisionOf(item) !== step.revision) throw new Error(`“${titleOf(item)}” was changed since this was shown. Nothing was done.`);
-    const refusal = step.act === "delete" ? deleteRefusal(space, step.id) : null;
+    if (revisionOf(item) !== step.revision)
+      throw new Error(
+        `“${titleOf(item)}” was changed since this was shown. Nothing was done.`,
+      );
+    const refusal =
+      step.act === "delete" ? deleteRefusal(space, step.id) : null;
     if (refusal) throw new Error(refusal);
-    if (step.act === "change") after(step.type, globalOf(step.type, item), step.actions.map((action) => filled(action, filling)));
+    if (step.act === "change")
+      after(
+        step.type,
+        globalOf(step.type, item),
+        step.actions.map((action) => filled(action, filling)),
+      );
   }
 
   const done: string[] = [];
@@ -342,34 +511,56 @@ export async function carryOut(todo: Todo, careful: boolean, ctx: ChangeContext)
   for (const step of todo.steps) {
     try {
       if (step.act === "add") {
-        documents.push(await add(ctx, step, todo.at, (id) => ids.set(step.as, id), filling));
+        documents.push(
+          await add(ctx, step, todo.at, (id) => ids.set(step.as, id), filling),
+        );
         done.push(`The ${NOUNS[step.type]} “${step.name}” was added.`);
         continue;
       }
       const item = space.record(step.id);
       const title = titleOf(item);
       if (step.act === "delete") {
-        const isGone = async () => (typesById(await nodesOf(ctx)).has(step.id) ? NOT_TAKEN : null);
+        const isGone = async () =>
+          typesById(await nodesOf(ctx)).has(step.id) ? NOT_TAKEN : null;
         await made(ctx.change(null, DELETE, { id: step.id }), isGone);
         done.push(`“${title}” was deleted.`);
         continue;
       }
-      await execute(ctx, step.id, step.revision, step.id, step.actions.map((action) => filled(action, filling)));
+      await execute(
+        ctx,
+        step.id,
+        step.revision,
+        step.id,
+        step.actions.map((action) => filled(action, filling)),
+      );
       documents.push({ id: step.id, title });
       done.push(await whatChanged(ctx, step, item, title));
     } catch (error) {
       if (done.length === 0) throw error;
       const why = error instanceof Error ? error.message : NOT_TAKEN;
-      throw new Error(`Only a part was done. ${done.join(" ")} The rest wasn't: ${why}`, { cause: error });
+      throw new Error(
+        `Only a part was done. ${done.join(" ")} The rest wasn't: ${why}`,
+        { cause: error },
+      );
     }
   }
   return { text: done.join(" "), documents };
 }
 
 /** Told from the record as it is afterwards, not from what was asked for. */
-async function whatChanged(ctx: ChangeContext, { type }: Extract<Step, { act: "change" }>, item: Item, title: string) {
+async function whatChanged(
+  ctx: ChangeContext,
+  { type }: Extract<Step, { act: "change" }>,
+  item: Item,
+  title: string,
+) {
   const now = (await spaceOf(ctx)).record(item.id);
-  const lines = difference(type, globalOf(type, item), globalOf(type, now), NO_NAMES);
+  const lines = difference(
+    type,
+    globalOf(type, item),
+    globalOf(type, now),
+    NO_NAMES,
+  );
   const labels = [...new Set(lines.map(({ label }) => label.toLowerCase()))];
   return `The ${NOUNS[type]} “${title}” was changed: ${labels.join(", ")}.`;
 }

@@ -11,9 +11,23 @@
  * apart from them, as `changes` (assistant-changes.ts).
  */
 import { z } from "zod";
-import { bdHistoryTools, factsOf, RECENT_CHANGES_TOOL, RECORD_HISTORY_TOOL } from "../../editors/power-bd/kit/chat/history-tools.js";
-import type { OperationLike, RecordFacts } from "../../editors/power-bd/kit/chat/history.js";
-import { CALENDAR, LEADS, MARKETS, REPORTS, SLIPPING } from "../../editors/power-bd/kit/chat/instructions.js";
+import {
+  bdHistoryTools,
+  factsOf,
+  RECENT_CHANGES_TOOL,
+  RECORD_HISTORY_TOOL,
+} from "../../editors/power-bd/kit/chat/history-tools.js";
+import type {
+  OperationLike,
+  RecordFacts,
+} from "../../editors/power-bd/kit/chat/history.js";
+import {
+  CALENDAR,
+  LEADS,
+  MARKETS,
+  REPORTS,
+  SLIPPING,
+} from "../../editors/power-bd/kit/chat/instructions.js";
 import { redactToolResult } from "../../editors/power-bd/kit/chat/redact.js";
 import { CHANGES } from "./assistant-changes.js";
 import {
@@ -41,7 +55,9 @@ const MOST_CHANGES = 30;
 /** Every record the bot may read. The settings are never one of them. */
 async function recordsOf(ctx: AssistantContext): Promise<RecordFacts[]> {
   const nodes = typesById(await nodesOf(ctx));
-  const types = new Set([...nodes.values()].filter((type) => isOpen(ctx, type)));
+  const types = new Set(
+    [...nodes.values()].filter((type) => isOpen(ctx, type)),
+  );
   const items = await Promise.all([...types].map((type) => itemsOf(ctx, type)));
   return items
     .flat()
@@ -54,7 +70,9 @@ async function recordsOf(ctx: AssistantContext): Promise<RecordFacts[]> {
           name: name ?? "",
           createdAtUtcIso: item.createdAtUtcIso,
           lastModifiedAtUtcIso: item.lastModifiedAtUtcIso,
-          revision: Object.fromEntries(item.revisionsList.map(({ scope, revision }) => [scope, revision])),
+          revision: Object.fromEntries(
+            item.revisionsList.map(({ scope, revision }) => [scope, revision]),
+          ),
         },
         state,
       }),
@@ -62,14 +80,27 @@ async function recordsOf(ctx: AssistantContext): Promise<RecordFacts[]> {
 }
 
 /** The team's names from the settings, of which a bot learns nothing else, then the asking app's. */
-async function namesFor(ctx: AssistantContext, operations: readonly OperationLike[]) {
-  const signers = operations.flatMap(({ action }) => action.context?.signer?.user?.address ?? []);
+async function namesFor(
+  ctx: AssistantContext,
+  operations: readonly OperationLike[],
+) {
+  const signers = operations.flatMap(
+    ({ action }) => action.context?.signer?.user?.address ?? [],
+  );
   if (signers.length === 0) return () => undefined;
-  const [known, settings] = await Promise.all([ctx.names([...new Set(signers)]), itemsOf(ctx, SETTINGS)]);
+  const [known, settings] = await Promise.all([
+    ctx.names([...new Set(signers)]),
+    itemsOf(ctx, SETTINGS),
+  ]);
   const names = new Map(known);
   for (const { state } of settings) {
-    const team = (state as { global?: { teamMembers?: { address: string; name: string }[] } }).global?.teamMembers;
-    for (const { address, name } of team ?? []) if (name.trim()) names.set(address.toLowerCase(), name.trim());
+    const team = (
+      state as {
+        global?: { teamMembers?: { address: string; name: string }[] };
+      }
+    ).global?.teamMembers;
+    for (const { address, name } of team ?? [])
+      if (name.trim()) names.set(address.toLowerCase(), name.trim());
   }
   return (address: string) => names.get(address.toLowerCase());
 }
@@ -81,13 +112,27 @@ interface Result {
 }
 
 /** A tool of the app's own chat, run once for a bot. */
-async function run(name: string, args: Record<string, unknown>, ctx: AssistantContext) {
+async function run(
+  name: string,
+  args: Record<string, unknown>,
+  ctx: AssistantContext,
+) {
   const records = await recordsOf(ctx);
   const one = records.find(({ documentId }) => documentId === args.documentId);
   if (name === RECORD_HISTORY_TOOL && !one)
-    return { text: "That isn't the id of a record you can read here.", documents: [] };
+    return {
+      text: "That isn't the id of a record you can read here.",
+      documents: [],
+    };
   // Read before the tool runs, since it asks for names one by one.
-  const operations = one ? await operationsOf(ctx, one.documentId, Math.max(0, one.revision - MOST_CHANGES), MOST_CHANGES) : [];
+  const operations = one
+    ? await operationsOf(
+        ctx,
+        one.documentId,
+        Math.max(0, one.revision - MOST_CHANGES),
+        MOST_CHANGES,
+      )
+    : [];
   const nameFor = await namesFor(ctx, operations);
   const tools = bdHistoryTools(
     {
@@ -100,11 +145,16 @@ async function run(name: string, args: Record<string, unknown>, ctx: AssistantCo
   );
   const tool = tools.find((t) => t.name === name);
   if (!tool) throw new Error(`Power BD has no tool "${name}"`);
-  const { isError, content, structuredContent } = redactToolResult(args, await tool.callback(args, ctx)) as Result;
+  const { isError, content, structuredContent } = redactToolResult(
+    args,
+    await tool.callback(args, ctx),
+  ) as Result;
   const text = isError ? content[0].text : JSON.stringify(structuredContent);
   return {
     text,
-    documents: records.flatMap(({ documentId: id, title }) => (text.includes(id) ? [{ id, title }] : [])),
+    documents: records.flatMap(({ documentId: id, title }) =>
+      text.includes(id) ? [{ id, title }] : [],
+    ),
   };
 }
 
@@ -132,20 +182,31 @@ const INSTRUCTIONS = [
 export const assistant = {
   version: 1,
   editors: ["power-bd"],
-  types: ["powerbd/lead", "powerbd/opportunity", "powerbd/contact", "powerbd/settings"],
+  types: [
+    "powerbd/lead",
+    "powerbd/opportunity",
+    "powerbd/contact",
+    "powerbd/settings",
+  ],
   name: "Power BD",
   about:
     "What was added or changed lately and who changed a record; what is slipping, what the calendar shows, win rates, forecasts and how a market is sized.",
   instructions: INSTRUCTIONS,
   tools: bdHistoryTools(
-    { space: never, records: never, operations: never, nameFor: () => undefined },
+    {
+      space: never,
+      records: never,
+      operations: never,
+      nameFor: () => undefined,
+    },
     "",
   ).map(({ name, inputSchema }) => ({
     name,
     description: DESCRIPTIONS[name],
     parameters: z.toJSONSchema(z.object(inputSchema)),
     reads: true,
-    run: (args: Record<string, unknown>, ctx: AssistantContext) => run(name, args, ctx),
+    run: (args: Record<string, unknown>, ctx: AssistantContext) =>
+      run(name, args, ctx),
   })),
   /** What a bot may offer to change; each only where an administrator turned it on. */
   changes: CHANGES,

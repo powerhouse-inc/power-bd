@@ -50,7 +50,10 @@ export type Rejected = Error & {
 };
 
 /** The actions among `actions` whose operations in `document` carry an error. */
-export function rejectedActions(document: PHDocument, actions: readonly Action[]): Rejected[] {
+export function rejectedActions(
+  document: PHDocument,
+  actions: readonly Action[],
+): Rejected[] {
   const asked = new Set(actions.map((a) => a.id));
   const out: Rejected[] = [];
   for (const [scope, operations] of Object.entries(document.operations ?? {})) {
@@ -73,15 +76,22 @@ export function rejectedActions(document: PHDocument, actions: readonly Action[]
 
 /** How far a document has come: the sum of its scopes' revisions. */
 function progress(document: PHDocument): number {
-  return Object.values(document.header.revision ?? {}).reduce((sum, n) => sum + (n ?? 0), 0);
+  return Object.values(document.header.revision ?? {}).reduce(
+    (sum, n) => sum + (n ?? 0),
+    0,
+  );
 }
 
 function treeOf(drive: PHDocument): NodeLike[] {
-  const nodes = (drive.state as { global?: { nodes?: unknown } } | undefined)?.global?.nodes;
-  return Array.isArray(nodes) ? nodes.map(asNode).filter((n): n is NodeLike => n !== undefined) : [];
+  const nodes = (drive.state as { global?: { nodes?: unknown } } | undefined)
+    ?.global?.nodes;
+  return Array.isArray(nodes)
+    ? nodes.map(asNode).filter((n): n is NodeLike => n !== undefined)
+    : [];
 }
 
-const fileIds = (nodes: readonly NodeLike[]) => nodes.filter((n) => n.kind === "file").map((n) => n.id);
+const fileIds = (nodes: readonly NodeLike[]) =>
+  nodes.filter((n) => n.kind === "file").map((n) => n.id);
 const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function createLiveDrive(driveId: string, source: DriveSource) {
@@ -94,7 +104,10 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     snapshot = { ...snapshot, ...next };
     for (const listener of listeners) listener();
   };
-  const ordered = (nodes: readonly NodeLike[], byId: ReadonlyMap<string, PHDocument>) =>
+  const ordered = (
+    nodes: readonly NodeLike[],
+    byId: ReadonlyMap<string, PHDocument>,
+  ) =>
     fileIds(nodes).flatMap((id) => {
       const d = byId.get(id);
       return d ? [d] : [];
@@ -114,9 +127,17 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     }
     for (const d of fetched) {
       const held = byId.get(d.header.id);
-      if (!held || fresh || progress(d) >= progress(held)) byId.set(d.header.id, d);
+      if (!held || fresh || progress(d) >= progress(held))
+        byId.set(d.header.id, d);
     }
-    publish({ status: "ready", error: undefined, drive, nodes, byId, documents: ordered(nodes, byId) });
+    publish({
+      status: "ready",
+      error: undefined,
+      drive,
+      nodes,
+      byId,
+      documents: ordered(nodes, byId),
+    });
   }
 
   /** Re-reads the tree and every record; one read at a time, a call during one runs after it. */
@@ -128,7 +149,9 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     reading = source
       .getDrive()
       .then((drive) => takeTree(drive, true))
-      .catch((e: unknown) => publish({ status: snapshot.nodes ? "ready" : "failed", error: say(e) }))
+      .catch((e: unknown) =>
+        publish({ status: snapshot.nodes ? "ready" : "failed", error: say(e) }),
+      )
       .finally(() => {
         reading = undefined;
         if (again) {
@@ -169,11 +192,16 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
       const gone = new Set(records.map((d) => d.header.id));
       const nodes = snapshot.nodes;
       if (nodes && records.some((d) => snapshot.byId.has(d.header.id))) {
-        const byId = new Map([...snapshot.byId].filter(([id]) => !gone.has(id)));
+        const byId = new Map(
+          [...snapshot.byId].filter(([id]) => !gone.has(id)),
+        );
         publish({ byId, documents: ordered(nodes, byId) });
       }
     } else takeRecords(records);
-    if (tree) return takeTree(tree, false).catch((e: unknown) => publish({ error: say(e) }));
+    if (tree)
+      return takeTree(tree, false).catch((e: unknown) =>
+        publish({ error: say(e) }),
+      );
     if (event.parentId === driveId) return refresh();
     return Promise.resolve();
   }
@@ -192,7 +220,10 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     change,
     write,
     /** Whether a document belongs to this drive (the drive itself or one of its records). */
-    holds: (id: string) => id === driveId || snapshot.byId.has(id) || fileIds(snapshot.nodes ?? []).includes(id),
+    holds: (id: string) =>
+      id === driveId ||
+      snapshot.byId.has(id) ||
+      fileIds(snapshot.nodes ?? []).includes(id),
     getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

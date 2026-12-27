@@ -1,5 +1,10 @@
 import type { BdSettingsState } from "document-models/bd-settings";
-import { renderGonePage, renderSharedPage, sharedForAi, sharedMarkdown } from "./page.js";
+import {
+  renderGonePage,
+  renderSharedPage,
+  sharedForAi,
+  sharedMarkdown,
+} from "./page.js";
 import { PERIODS, type Period } from "../reports/index.js";
 import { reportLead, REPORTS_TYPE, sharedReport } from "./report.js";
 import { findShare, fingerprint, isShareable, sharesOf } from "./share.js";
@@ -7,30 +12,49 @@ import { neededRecords, sharedRecord, type Peer } from "./snapshot.js";
 
 /** A document as the server hands it over. */
 export type ServedDocument = {
-  header: { id: string; documentType: string; createdAtUtcIso?: string | null; lastModifiedAtUtcIso?: string | null };
+  header: {
+    id: string;
+    documentType: string;
+    createdAtUtcIso?: string | null;
+    lastModifiedAtUtcIso?: string | null;
+  };
   state: { global?: unknown };
 };
 
 /** What the public route may do: read a document by id, with the server's own access. */
-export type SharedDeps = { get: (id: string) => Promise<ServedDocument | null | undefined> };
+export type SharedDeps = {
+  get: (id: string) => Promise<ServedDocument | null | undefined>;
+};
 
 /** What a link may be asked for: the page, the record as Markdown, or the Markdown with the lines an AI needs first. */
 export type SharedFormat = "page" | "md" | "ai";
 
 /** `?format=md` and `?format=ai` ask for text; anything else is the page. */
-export const sharedFormat = (asked: string | null | undefined): SharedFormat => (asked === "md" || asked === "ai" ? asked : "page");
+export const sharedFormat = (asked: string | null | undefined): SharedFormat =>
+  asked === "md" || asked === "ai" ? asked : "page";
 
-export type SharedAnswer = { status: 200 | 404; html: string; contentType: string };
+export type SharedAnswer = {
+  status: 200 | 404;
+  html: string;
+  contentType: string;
+};
 
 const HTML = "text/html; charset=utf-8";
 const MARKDOWN = "text/markdown; charset=utf-8";
 
 type DriveNode = { id: string; kind?: string; documentType?: string };
 
-const GONE = (): SharedAnswer => ({ status: 404, html: renderGonePage(), contentType: HTML });
+const GONE = (): SharedAnswer => ({
+  status: 404,
+  html: renderGonePage(),
+  contentType: HTML,
+});
 const SECRET = /^[A-Za-z0-9_-]{32,128}$/;
 
-async function read(deps: SharedDeps, id: string): Promise<ServedDocument | undefined> {
+async function read(
+  deps: SharedDeps,
+  id: string,
+): Promise<ServedDocument | undefined> {
   try {
     return (await deps.get(id)) ?? undefined;
   } catch {
@@ -57,22 +81,42 @@ export async function answerShared(
   const hash = await fingerprint(secret);
   const drive = await read(deps, driveId);
   if (drive?.header.documentType !== "powerhouse/document-drive") return GONE();
-  const driveState = (drive.state.global ?? {}) as { name?: string | null; nodes?: DriveNode[] };
-  const files = new Map((driveState.nodes ?? []).filter((n) => n.kind === "file").map((n) => [n.id, n]));
+  const driveState = (drive.state.global ?? {}) as {
+    name?: string | null;
+    nodes?: DriveNode[];
+  };
+  const files = new Map(
+    (driveState.nodes ?? [])
+      .filter((n) => n.kind === "file")
+      .map((n) => [n.id, n]),
+  );
 
-  const settingsNode = [...files.values()].find((n) => n.documentType === "powerbd/settings");
-  const settingsDoc = settingsNode ? await read(deps, settingsNode.id) : undefined;
+  const settingsNode = [...files.values()].find(
+    (n) => n.documentType === "powerbd/settings",
+  );
+  const settingsDoc = settingsNode
+    ? await read(deps, settingsNode.id)
+    : undefined;
   if (settingsDoc?.header.documentType !== "powerbd/settings") return GONE();
   const settings = (settingsDoc.state.global ?? {}) as Partial<BdSettingsState>;
 
   const share = findShare(sharesOf(settings), hash, now);
   if (!share || !isShareable(share.documentType)) return GONE();
   const zone = settings.timeZone ?? "UTC";
-  const team = (settings.teamMembers ?? []).map((m) => ({ address: m.address, name: m.name }));
+  const team = (settings.teamMembers ?? []).map((m) => ({
+    address: m.address,
+    name: m.name,
+  }));
   const space = driveState.name?.trim() || "a Power BD space";
-  const answer = (input: Parameters<typeof renderSharedPage>[0]): SharedAnswer =>
+  const answer = (
+    input: Parameters<typeof renderSharedPage>[0],
+  ): SharedAnswer =>
     format === "md"
-      ? { status: 200, html: sharedMarkdown(input.record), contentType: MARKDOWN }
+      ? {
+          status: 200,
+          html: sharedMarkdown(input.record),
+          contentType: MARKDOWN,
+        }
       : format === "ai"
         ? { status: 200, html: sharedForAi(input), contentType: MARKDOWN }
         : { status: 200, html: renderSharedPage(input), contentType: HTML };
@@ -86,32 +130,63 @@ export async function answerShared(
       const lead = await read(deps, node.id);
       if (lead?.header.documentType === "powerbd/lead") leads.push(lead);
     }
-    const changed = leads.map((l) => l.header.lastModifiedAtUtcIso ?? "").sort();
+    const changed = leads
+      .map((l) => l.header.lastModifiedAtUtcIso ?? "")
+      .sort();
     return answer({
-      record: sharedReport({ leads: leads.map(reportLead), team, zone, now, period }),
+      record: sharedReport({
+        leads: leads.map(reportLead),
+        team,
+        zone,
+        now,
+        period,
+      }),
       space,
       updatedAt: changed[changed.length - 1] || null,
       expiresAt: share.expiresAt,
       zone,
-      views: PERIODS.map((p) => ({ label: p.label, href: `?period=${p.value}`, current: p.value === period })),
+      views: PERIODS.map((p) => ({
+        label: p.label,
+        href: `?period=${p.value}`,
+        current: p.value === period,
+      })),
       markdownHref: `?period=${period}&format=md`,
     });
   }
 
   if (!files.has(share.documentId)) return GONE();
   const record = await read(deps, share.documentId);
-  if (!record || record.header.documentType !== share.documentType) return GONE();
+  if (!record || record.header.documentType !== share.documentType)
+    return GONE();
 
   // The names the page needs come from records of the same drive only; two rounds, for a lead's organisation.
   const records = new Map<string, Peer>();
   for (let round = 0; round < 2; round++) {
-    const wanted = neededRecords(share.documentType, record.state.global, records).filter((id) => files.has(id) && !records.has(id));
+    const wanted = neededRecords(
+      share.documentType,
+      record.state.global,
+      records,
+    ).filter((id) => files.has(id) && !records.has(id));
     for (const id of wanted) {
       const peer = await read(deps, id);
-      if (peer) records.set(id, { documentType: peer.header.documentType, state: peer.state.global });
+      if (peer)
+        records.set(id, {
+          documentType: peer.header.documentType,
+          state: peer.state.global,
+        });
     }
   }
-  const page = sharedRecord(share.documentType, record.state.global, { records, team, zone });
+  const page = sharedRecord(share.documentType, record.state.global, {
+    records,
+    team,
+    zone,
+  });
   if (!page) return GONE();
-  return answer({ record: page, space, updatedAt: record.header.lastModifiedAtUtcIso ?? null, expiresAt: share.expiresAt, zone });
+  return answer({
+    record: page,
+    space,
+    updatedAt: record.header.lastModifiedAtUtcIso ?? null,
+    expiresAt: share.expiresAt,
+    zone,
+  });
 }

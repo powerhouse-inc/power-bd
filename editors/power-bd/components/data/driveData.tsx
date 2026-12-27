@@ -27,10 +27,18 @@ import {
 } from "react";
 import { VIEW_ONLY } from "../../kit/access/access.js";
 import { createLoadableChecks } from "../../kit/drive/loadable.js";
-import { createLiveDrive, type LiveDrive } from "../../kit/live-drive/live-drive.js";
+import {
+  createLiveDrive,
+  type LiveDrive,
+} from "../../kit/live-drive/live-drive.js";
 import { askMayChange } from "../access/accessApi.js";
 import { placeDrive, type DriveHome } from "../access/useDriveSwitchboard.js";
-import { deleteOnServer, renameOnServer, serverDriveSource, startLiveFeed } from "../serverWrites.js";
+import {
+  deleteOnServer,
+  renameOnServer,
+  serverDriveSource,
+  startLiveFeed,
+} from "../serverWrites.js";
 
 /**
  * Where the open drive's data comes from, for every view and record.
@@ -44,7 +52,13 @@ import { deleteOnServer, renameOnServer, serverDriveSource, startLiveFeed } from
  * client and cache are left alone: another package may swap them.
  */
 export type DriveBackend =
-  | { kind: "server"; base: string; driveId: string; live: LiveDrive; ready: Promise<void> }
+  | {
+      kind: "server";
+      base: string;
+      driveId: string;
+      live: LiveDrive;
+      ready: Promise<void>;
+    }
   | { kind: "connect"; driveId: string };
 
 const BackendContext = createContext<DriveBackend | undefined>(undefined);
@@ -58,10 +72,14 @@ const SAFETY_NET_MS = 5 * 60_000;
 const homes = new WeakMap<object, Map<string, Promise<DriveHome>>>();
 const NO_DIRECTORY = {};
 /** One lookup per directory and drive, so `use` meets the same promise on every render. */
-function homeOf(directory: Parameters<typeof placeDrive>[0], driveId: string): Promise<DriveHome> {
+function homeOf(
+  directory: Parameters<typeof placeDrive>[0],
+  driveId: string,
+): Promise<DriveHome> {
   const key = directory ?? NO_DIRECTORY;
   let byDrive = homes.get(key);
-  if (!byDrive) homes.set(key, (byDrive = new Map<string, Promise<DriveHome>>()));
+  if (!byDrive)
+    homes.set(key, (byDrive = new Map<string, Promise<DriveHome>>()));
   let home = byDrive.get(driveId);
   if (!home) byDrive.set(driveId, (home = placeDrive(directory, driveId)));
   return home;
@@ -98,13 +116,17 @@ function useKeptCurrent(backend: DriveBackend) {
         },
         onDown: (error) => {
           down = true;
-          console.warn("Power BD: live updates paused; checking the server every minute.", error);
+          console.warn(
+            "Power BD: live updates paused; checking the server every minute.",
+            error,
+          );
         },
       });
     let stop = listen();
     const timer = setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      if (Date.now() - lastRead >= (down ? FEED_DOWN_MS : SAFETY_NET_MS)) read();
+      if (Date.now() - lastRead >= (down ? FEED_DOWN_MS : SAFETY_NET_MS))
+        read();
     }, 15_000);
     const onVisible = () => {
       if (document.visibilityState !== "visible") return;
@@ -124,11 +146,20 @@ function useKeptCurrent(backend: DriveBackend) {
 }
 
 /** Decides where the drive's data comes from and keeps a server drive's copy current. */
-export function DriveDataProvider({ driveId, children }: { driveId: string; children: ReactNode }) {
+export function DriveDataProvider({
+  driveId,
+  children,
+}: {
+  driveId: string;
+  children: ReactNode;
+}) {
   const directory = useSwitchboards();
   const home = use(homeOf(directory, driveId));
   const backend = useMemo<DriveBackend>(
-    () => (home.kind === "server" ? serverBackend(home.base, driveId) : { kind: "connect", driveId }),
+    () =>
+      home.kind === "server"
+        ? serverBackend(home.base, driveId)
+        : { kind: "connect", driveId },
     [home, driveId],
   );
   useKeptCurrent(backend);
@@ -146,8 +177,14 @@ export function DriveDataProvider({ driveId, children }: { driveId: string; chil
  */
 function useMayChange(backend: DriveBackend): boolean | undefined {
   const me = useUser()?.address;
-  const [answer, setAnswer] = useState<{ key: string; may: boolean | undefined }>();
-  const key = backend.kind === "server" ? `${backend.base}\n${backend.driveId}\n${me ?? ""}` : "";
+  const [answer, setAnswer] = useState<{
+    key: string;
+    may: boolean | undefined;
+  }>();
+  const key =
+    backend.kind === "server"
+      ? `${backend.base}\n${backend.driveId}\n${me ?? ""}`
+      : "";
   useEffect(() => {
     if (backend.kind !== "server") return;
     let live = true;
@@ -176,7 +213,10 @@ const noSubscribe = () => () => undefined;
 const nothing = () => undefined;
 function useLiveSnapshot(backend: DriveBackend | undefined) {
   const live = backend?.kind === "server" ? backend.live : undefined;
-  return useSyncExternalStore(live ? live.subscribe : noSubscribe, live ? live.getSnapshot : nothing);
+  return useSyncExternalStore(
+    live ? live.subscribe : noSubscribe,
+    live ? live.getSnapshot : nothing,
+  );
 }
 
 /** The drive's tree, or undefined until known. */
@@ -210,7 +250,10 @@ function useConnectDocuments(enabled: boolean) {
   const nodes = useNodesInSelectedDrive();
   const cache = useDocumentCache();
   const listed = useMemo(
-    () => (enabled ? nodes?.filter((node) => node.kind === "file").map((node) => node.id) : undefined),
+    () =>
+      enabled
+        ? nodes?.filter((node) => node.kind === "file").map((node) => node.id)
+        : undefined,
     [nodes, enabled],
   );
   const ids = useDeferredValue(listed);
@@ -238,7 +281,9 @@ export function useDriveDocuments(): readonly PHDocument[] | undefined {
  * the chat's agent, which checks a delete against them and must not hold the
  * conversation up while they load. Undefined when they can't be read.
  */
-export function useDriveRecordsReader(): () => Promise<readonly PHDocument[] | undefined> {
+export function useDriveRecordsReader(): () => Promise<
+  readonly PHDocument[] | undefined
+> {
   const backend = useDriveBackend();
   const nodes = useNodesInSelectedDrive();
   const cache = useDocumentCache();
@@ -247,7 +292,9 @@ export function useDriveRecordsReader(): () => Promise<readonly PHDocument[] | u
       await backend.ready;
       return backend.live.getSnapshot().documents;
     }
-    const ids = nodes?.filter((node) => node.kind === "file").map((node) => node.id);
+    const ids = nodes
+      ?.filter((node) => node.kind === "file")
+      .map((node) => node.id);
     if (!ids || !cache) return undefined;
     const { ok } = await check(cache, ids);
     return ok.length > 0 ? await cache.getBatch([...ok]) : [];
@@ -264,8 +311,14 @@ export function useDriveProblem(): string | undefined {
 export function useRecordSafe(id: string | undefined): PHDocument | undefined {
   const backend = useDriveBackend();
   const snapshot = useLiveSnapshot(backend);
-  const connect = useDocumentSafe(backend?.kind === "server" ? undefined : id).data;
-  return backend?.kind === "server" ? (id ? snapshot?.byId.get(id) : undefined) : connect;
+  const connect = useDocumentSafe(
+    backend?.kind === "server" ? undefined : id,
+  ).data;
+  return backend?.kind === "server"
+    ? id
+      ? snapshot?.byId.get(id)
+      : undefined
+    : connect;
 }
 
 /** The drive's icon as kept. */
@@ -274,8 +327,12 @@ export function useDriveIcon(driveId: string): string | null | undefined {
   const snapshot = useLiveSnapshot(backend);
   // Connect always holds the open drive; the live copy's version is fresher for a shared one.
   const [drive] = useDriveById(driveId);
-  const kept = backend?.kind === "server" && snapshot?.drive ? snapshot.drive.state : drive.state;
-  return (kept as { global?: { icon?: string | null } } | undefined)?.global?.icon;
+  const kept =
+    backend?.kind === "server" && snapshot?.drive
+      ? snapshot.drive.state
+      : drive.state;
+  return (kept as { global?: { icon?: string | null } } | undefined)?.global
+    ?.icon;
 }
 
 type OnErrors = (errors: Error[]) => void;
@@ -283,7 +340,12 @@ type OnSuccess = Parameters<DocumentDispatch>[2];
 
 export interface DriveWrite {
   /** Sends actions to a document, as Connect's `dispatchActions`. */
-  dispatchTo: (actions: Action | Action[], documentId: string, onErrors?: OnErrors, onSuccess?: OnSuccess) => Promise<void>;
+  dispatchTo: (
+    actions: Action | Action[],
+    documentId: string,
+    onErrors?: OnErrors,
+    onSuccess?: OnSuccess,
+  ) => Promise<void>;
   /** A document's dispatch, as Connect hands one to an editor; the same function each time. */
   dispatcher: <A extends Action>(documentId: string) => DocumentDispatch<A>;
   /** Renames a record and its entry in the drive. */
@@ -306,7 +368,10 @@ function writesFor(
     : backend?.kind === "server"
       ? async (actions, documentId, onErrors, onSuccess) => {
           try {
-            const { document, rejected } = await backend.live.write(documentId, Array.isArray(actions) ? actions : [actions]);
+            const { document, rejected } = await backend.live.write(
+              documentId,
+              Array.isArray(actions) ? actions : [actions],
+            );
             if (rejected.length > 0) onErrors?.(rejected);
             onSuccess?.(document, { rejected });
           } catch (e) {
@@ -323,7 +388,8 @@ function writesFor(
       let d = dispatchers.get(documentId);
       if (!d) {
         d = (actions, onErrors, onSuccess) => {
-          if (actions !== undefined) void dispatchTo(actions, documentId, onErrors, onSuccess);
+          if (actions !== undefined)
+            void dispatchTo(actions, documentId, onErrors, onSuccess);
         };
         dispatchers.set(documentId, d);
       }
@@ -358,11 +424,15 @@ export function useDriveWrite(): DriveWrite {
   const backend = useDriveBackend();
   const selected = useSelectedDriveId();
   const writable = useDriveWritable();
-  return useMemo(() => writesFor(backend, selected ?? undefined, writable), [backend, selected, writable]);
+  return useMemo(
+    () => writesFor(backend, selected ?? undefined, writable),
+    [backend, selected, writable],
+  );
 }
 
 /** The dispatch of a record not known yet: it says so instead of sending anything. */
-const notLoaded: DocumentDispatch = (_actions, onErrors) => onErrors?.([new Error("This record has not loaded yet.")]);
+const notLoaded: DocumentDispatch = (_actions, onErrors) =>
+  onErrors?.([new Error("This record has not loaded yet.")]);
 
 /** A record and its dispatch, as the generated `use…DocumentById` hooks give them; suspends while records first load. */
 export function useRecordById<D extends PHDocument, A extends Action>(
@@ -372,7 +442,10 @@ export function useRecordById<D extends PHDocument, A extends Action>(
   const documents = useDriveDocuments();
   const write = useDriveWrite();
   const found = id ? documents?.find((d) => d.header.id === id) : undefined;
-  const dispatch = useMemo(() => (id ? write.dispatcher<A>(id) : (notLoaded as DocumentDispatch<A>)), [write, id]);
+  const dispatch = useMemo(
+    () => (id ? write.dispatcher<A>(id) : (notLoaded as DocumentDispatch<A>)),
+    [write, id],
+  );
   return [found && is(found) ? found : undefined, dispatch];
 }
 
@@ -390,5 +463,8 @@ export function useEditorRecord<D extends PHDocument, A extends Action>(
   const live = useRecordSafe(server ? document.header.id : undefined);
   const write = useDriveWrite();
   if (!server) return [document, dispatch];
-  return [(live as D | undefined) ?? document, write.dispatcher<A>(document.header.id)];
+  return [
+    (live as D | undefined) ?? document,
+    write.dispatcher<A>(document.header.id),
+  ];
 }

@@ -5,7 +5,10 @@
  */
 import type { OperationLike } from "../../editors/power-bd/kit/chat/history.js";
 import type { RecordLike } from "../../editors/power-bd/kit/record-delete/index.js";
-import { memberName, type MemberLike } from "../../editors/power-bd/kit/settings/settings.js";
+import {
+  memberName,
+  type MemberLike,
+} from "../../editors/power-bd/kit/settings/settings.js";
 
 export interface AssistantContext {
   driveId: string;
@@ -13,7 +16,11 @@ export interface AssistantContext {
   types: readonly string[] | null;
   now: number;
   /** A query to a subgraph by name, or to the Switchboard's own documents (null). Rejects on any error. */
-  ask(subgraph: string | null, query: string, variables?: Record<string, unknown>): Promise<Record<string, unknown>>;
+  ask(
+    subgraph: string | null,
+    query: string,
+    variables?: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
   /** What the asking app calls these people, by lowercase address. */
   names(addresses: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
@@ -37,8 +44,14 @@ const ITEMS = `query Records($driveId: String!, $type: String!) {
     items { id documentType name createdAtUtcIso lastModifiedAtUtcIso revisionsList { scope revision } state }
   }
 }`;
-export const itemsOf = async (ctx: AssistantContext, type: string): Promise<Item[]> => {
-  const { findDocuments } = await ctx.ask(null, ITEMS, { driveId: ctx.driveId, type });
+export const itemsOf = async (
+  ctx: AssistantContext,
+  type: string,
+): Promise<Item[]> => {
+  const { findDocuments } = await ctx.ask(null, ITEMS, {
+    driveId: ctx.driveId,
+    type,
+  });
   return (findDocuments as { items: Item[] }).items;
 };
 
@@ -57,22 +70,31 @@ export async function nodesOf(ctx: AssistantContext): Promise<Node[]> {
     `query Space($id: String!) { document(idOrSlug: $id) { document { state } } }`,
     { id: ctx.driveId },
   );
-  const { state } = (document as { document: { state: { global: { nodes: Node[] } } } }).document;
+  const { state } = (
+    document as { document: { state: { global: { nodes: Node[] } } } }
+  ).document;
   return state.global.nodes;
 }
 
 /** The records the space still holds, with their types; the Switchboard also finds ones that were removed from it. */
 export const typesById = (nodes: readonly Node[]): Map<string, string> =>
   new Map(
-    nodes.flatMap(({ id, kind, documentType }) => (kind === "file" && documentType ? [[id, documentType] as const] : [])),
+    nodes.flatMap(({ id, kind, documentType }) =>
+      kind === "file" && documentType ? [[id, documentType] as const] : [],
+    ),
   );
 
 /** Whether the bot was let into this type of record. The settings are never one of them. */
 export const isOpen = (ctx: AssistantContext, type: string): boolean =>
-  type.startsWith("powerbd/") && type !== SETTINGS && (ctx.types?.includes(type) ?? true);
+  type.startsWith("powerbd/") &&
+  type !== SETTINGS &&
+  (ctx.types?.includes(type) ?? true);
 
 /** One of a record's changes as it is stored, with why it was refused, if it was. */
-export type Stored = OperationLike & { error?: string | null; action: { id: string } };
+export type Stored = OperationLike & {
+  error?: string | null;
+  action: { id: string };
+};
 
 export async function operationsOf(
   ctx: AssistantContext,
@@ -93,11 +115,19 @@ export async function operationsOf(
     }`,
     { id, since },
   );
-  return (document as { document: { operations: { items: Stored[] } } }).document.operations.items;
+  return (document as { document: { operations: { items: Stored[] } } })
+    .document.operations.items;
 }
 
 const settingsOf = (items: readonly Item[]) =>
-  items.map(({ state }) => (state as { global?: { teamMembers?: MemberLike[]; timeZone?: string | null } }).global ?? {});
+  items.map(
+    ({ state }) =>
+      (
+        state as {
+          global?: { teamMembers?: MemberLike[]; timeZone?: string | null };
+        }
+      ).global ?? {},
+  );
 
 /** The space as a change needs it: read once for a plan, and again when it is carried out. */
 export interface Space {
@@ -119,20 +149,32 @@ export interface Space {
 }
 
 /** The types a space holds, so that what is asked for also covers a kind it has none of yet. */
-const typesIn = (nodes: readonly Node[]) => new Set([...typesById(nodes).values()].filter((type) => type.startsWith("powerbd/")));
+const typesIn = (nodes: readonly Node[]) =>
+  new Set(
+    [...typesById(nodes).values()].filter((type) =>
+      type.startsWith("powerbd/"),
+    ),
+  );
 
 const ADDRESS = /^0x[0-9a-f]{40}$/i;
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const same = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export async function spaceOf(ctx: AssistantContext): Promise<Space> {
   const nodes = await nodesOf(ctx);
   const types = typesById(nodes);
-  const items = (await Promise.all([...typesIn(nodes)].map((type) => itemsOf(ctx, type))))
+  const items = (
+    await Promise.all([...typesIn(nodes)].map((type) => itemsOf(ctx, type)))
+  )
     .flat()
     .filter(({ id }) => types.has(id));
-  const settings = settingsOf(items.filter(({ documentType }) => documentType === SETTINGS));
+  const settings = settingsOf(
+    items.filter(({ documentType }) => documentType === SETTINGS),
+  );
   const team = settings.flatMap(({ teamMembers }) => teamMembers ?? []);
-  const inChat = await ctx.names(team.map(({ address }) => address.toLowerCase()));
+  const inChat = await ctx.names(
+    team.map(({ address }) => address.toLowerCase()),
+  );
   const records = items.filter(({ documentType }) => isOpen(ctx, documentType));
   return {
     driveId: ctx.driveId,
@@ -140,11 +182,17 @@ export async function spaceOf(ctx: AssistantContext): Promise<Space> {
     zone: settings.map(({ timeZone }) => timeZone).find(Boolean) ?? "UTC",
     nodes,
     records,
-    all: items.map(({ id, documentType, name, state }) => ({ header: { id, documentType, name: name ?? "" }, state })),
+    all: items.map(({ id, documentType, name, state }) => ({
+      header: { id, documentType, name: name ?? "" },
+      state,
+    })),
     isOpen: (type) => isOpen(ctx, type),
     record: (id) => {
       const found = records.find((record) => record.id === id);
-      if (!found) throw new Error("That isn't a record of Power BD that this bot can read.");
+      if (!found)
+        throw new Error(
+          "That isn't a record of Power BD that this bot can read.",
+        );
       return found;
     },
     member: (name) => {
@@ -153,9 +201,19 @@ export async function spaceOf(ctx: AssistantContext): Promise<Space> {
         const member = active.find(({ address }) => same(address, name));
         if (member) return member.address;
       }
-      const called = (member: MemberLike) => [member.name, inChat.get(member.address.toLowerCase()) ?? member.name];
-      const whole = active.filter((member) => called(member).some((one) => same(one, name)));
-      const found = whole.length > 0 ? whole : active.filter((member) => called(member).some((one) => same(one.split(/\s+/)[0], name)));
+      const called = (member: MemberLike) => [
+        member.name,
+        inChat.get(member.address.toLowerCase()) ?? member.name,
+      ];
+      const whole = active.filter((member) =>
+        called(member).some((one) => same(one, name)),
+      );
+      const found =
+        whole.length > 0
+          ? whole
+          : active.filter((member) =>
+              called(member).some((one) => same(one.split(/\s+/)[0], name)),
+            );
       if (found.length === 1) return found[0].address;
       throw new Error(
         found.length > 1
@@ -164,6 +222,8 @@ export async function spaceOf(ctx: AssistantContext): Promise<Space> {
       );
     },
     personName: (address) =>
-      memberName(team, address)?.trim() || inChat.get(address.toLowerCase()) || "Someone not on the team",
+      memberName(team, address)?.trim() ||
+      inChat.get(address.toLowerCase()) ||
+      "Someone not on the team",
   };
 }

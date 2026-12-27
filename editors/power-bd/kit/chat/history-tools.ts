@@ -41,7 +41,11 @@ export interface BdHistorySource {
   /** Every record the space holds. */
   records: (signal?: AbortSignal) => Promise<RecordFacts[]>;
   /** A document's global operations from `sinceRevision` on. */
-  operations: (documentId: string, sinceRevision: number, signal?: AbortSignal) => Promise<OperationLike[]>;
+  operations: (
+    documentId: string,
+    sinceRevision: number,
+    signal?: AbortSignal,
+  ) => Promise<OperationLike[]>;
   /** A team member's name for an address, from Settings. */
   nameFor: (address: string) => string | undefined;
 }
@@ -50,16 +54,23 @@ const signalOf = (context: unknown) =>
   (context as { signal?: AbortSignal } | undefined)?.signal;
 
 /** A whole number from 1 to `max`, or `fallback` when none was given. */
-function countOf(value: unknown, { default: fallback, max }: { default: number; max: number }) {
+function countOf(
+  value: unknown,
+  { default: fallback, max }: { default: number; max: number },
+) {
   return typeof value === "number" && Number.isFinite(value)
     ? Math.min(max, Math.max(1, Math.floor(value)))
     : fallback;
 }
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 /** The two history tools, reading `source` for the BD space `bdDriveId`. */
-export function bdHistoryTools(source: BdHistorySource, bdDriveId: string): ChatTool[] {
+export function bdHistoryTools(
+  source: BdHistorySource,
+  bdDriveId: string,
+): ChatTool[] {
   return [
     {
       name: RECENT_CHANGES_TOOL,
@@ -69,27 +80,46 @@ export function bdHistoryTools(source: BdHistorySource, bdDriveId: string): Chat
         since: z
           .string()
           .optional()
-          .describe("ISO date or date-time, e.g. 2026-11-16; only records added or changed from then"),
-        documentType: z.string().optional().describe("Only records of this type, e.g. powerbd/lead"),
+          .describe(
+            "ISO date or date-time, e.g. 2026-11-16; only records added or changed from then",
+          ),
+        documentType: z
+          .string()
+          .optional()
+          .describe("Only records of this type, e.g. powerbd/lead"),
         limit: z
           .number()
           .int()
           .optional()
-          .describe(`Most records to return, newest first (default ${RECENT.default}, max ${RECENT.max})`),
+          .describe(
+            `Most records to return, newest first (default ${RECENT.default}, max ${RECENT.max})`,
+          ),
       },
-      annotations: { title: "What changed in the BD space", readOnlyHint: true, openWorldHint: false },
+      annotations: {
+        title: "What changed in the BD space",
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
       callback: async (args, context) => {
         const since = parseSince(args.since);
         if ("problem" in since) return refused(since.problem);
         const documentType =
-          typeof args.documentType === "string" && args.documentType !== "" ? args.documentType : undefined;
+          typeof args.documentType === "string" && args.documentType !== ""
+            ? args.documentType
+            : undefined;
         try {
           const records = await source.records(signalOf(context));
           return answer(
-            recentChanges(records, { sinceMs: since.ms, documentType, limit: countOf(args.limit, RECENT) }),
+            recentChanges(records, {
+              sinceMs: since.ms,
+              documentType,
+              limit: countOf(args.limit, RECENT),
+            }),
           );
         } catch (error) {
-          return refused(`The BD space's records could not be read: ${messageOf(error)}`);
+          return refused(
+            `The BD space's records could not be read: ${messageOf(error)}`,
+          );
         }
       },
     },
@@ -98,30 +128,49 @@ export function bdHistoryTools(source: BdHistorySource, bdDriveId: string): Chat
       description:
         "Power BD space — who changed one BD record, when, and what: its changes, the newest first, each with the time (at), the operation (change, e.g. SET_NEXT_STEP), the team member who made it by name (by), the signing address (signer), the app (via) and the change's details. by is null when the signer is not on the team list; signer is null too when nobody signed. Pass the BD space's own id for its history: records added, renamed, moved or removed. Confidential items' text is withheld. It reads this BD space only; for a vault document use document_history.",
       inputSchema: {
-        documentId: z.string().describe("The BD record's id, or the BD space's id for its own history"),
+        documentId: z
+          .string()
+          .describe(
+            "The BD record's id, or the BD space's id for its own history",
+          ),
         limit: z
           .number()
           .int()
           .optional()
-          .describe(`Most changes to return, newest first (default ${HISTORY.default}, max ${HISTORY.max})`),
+          .describe(
+            `Most changes to return, newest first (default ${HISTORY.default}, max ${HISTORY.max})`,
+          ),
       },
-      annotations: { title: "Who changed a BD record", readOnlyHint: true, openWorldHint: false },
+      annotations: {
+        title: "Who changed a BD record",
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
       callback: async (args, context) => {
-        const documentId = typeof args.documentId === "string" ? args.documentId : "";
-        if (!documentId) return refused("getRecordHistory needs the documentId of a BD record");
+        const documentId =
+          typeof args.documentId === "string" ? args.documentId : "";
+        if (!documentId)
+          return refused(
+            "getRecordHistory needs the documentId of a BD record",
+          );
         const signal = signalOf(context);
         const limit = countOf(args.limit, HISTORY);
         try {
           const target =
             documentId === bdDriveId
               ? await source.space(signal)
-              : (await source.records(signal)).find((r) => r.documentId === documentId);
+              : (await source.records(signal)).find(
+                  (r) => r.documentId === documentId,
+                );
           if (!target)
             return refused(
               `${documentId} is not a record in this BD space. List its records with getDocuments; for a vault document use document_history.`,
             );
           const since = Math.max(0, target.revision - limit);
-          const rows = historyRows(await source.operations(documentId, since, signal), source.nameFor);
+          const rows = historyRows(
+            await source.operations(documentId, since, signal),
+            source.nameFor,
+          );
           return answer({
             documentId,
             kind: kindOf(target.documentType),
@@ -133,7 +182,9 @@ export function bdHistoryTools(source: BdHistorySource, bdDriveId: string): Chat
             history: rows.slice(0, limit),
           });
         } catch (error) {
-          return refused(`The history of ${documentId} could not be read: ${messageOf(error)}`);
+          return refused(
+            `The history of ${documentId} could not be read: ${messageOf(error)}`,
+          );
         }
       },
     },
@@ -164,7 +215,11 @@ interface PageLike<T> {
  * Connect's reactor client and the Switchboard's GraphQL client.
  */
 export interface HistoryClient {
-  get(identifier: string, view?: undefined, signal?: AbortSignal): Promise<DocumentLike>;
+  get(
+    identifier: string,
+    view?: undefined,
+    signal?: AbortSignal,
+  ): Promise<DocumentLike>;
   getOutgoingRelationships(
     sourceIdentifier: string,
     relationshipType: string,
@@ -187,7 +242,8 @@ async function collect<T>(first: Promise<PageLike<T>>): Promise<T[]> {
   const out: T[] = [];
   for (;;) {
     out.push(...page.results);
-    if (out.length >= MAX_READ || !page.next || page.results.length === 0) break;
+    if (out.length >= MAX_READ || !page.next || page.results.length === 0)
+      break;
     page = await page.next();
   }
   return out.slice(0, MAX_READ);
@@ -198,9 +254,12 @@ export function factsOf({ header, state }: DocumentLike): RecordFacts {
   return {
     documentId: header.id,
     documentType: header.documentType,
-    title: recordTitle(header.documentType, state) ?? (header.name || "Untitled"),
+    title:
+      recordTitle(header.documentType, state) ?? (header.name || "Untitled"),
     createdAt: isoTime(header.createdAtUtcIso),
-    lastChangedAt: isoTime(header.lastModifiedAtUtcIso || header.createdAtUtcIso),
+    lastChangedAt: isoTime(
+      header.lastModifiedAtUtcIso || header.createdAtUtcIso,
+    ),
     revision: header.revision.global ?? 0,
   };
 }
@@ -212,13 +271,30 @@ export function historySource(
   nameFor: (address: string) => string | undefined,
 ): BdHistorySource {
   return {
-    space: async (signal) => factsOf(await client.get(bdDriveId, undefined, signal)),
+    space: async (signal) =>
+      factsOf(await client.get(bdDriveId, undefined, signal)),
     records: async (signal) =>
-      (await collect(client.getOutgoingRelationships(bdDriveId, "child", undefined, undefined, signal))).map(
-        factsOf,
-      ),
+      (
+        await collect(
+          client.getOutgoingRelationships(
+            bdDriveId,
+            "child",
+            undefined,
+            undefined,
+            signal,
+          ),
+        )
+      ).map(factsOf),
     operations: (documentId, sinceRevision, signal) =>
-      collect(client.getOperations(documentId, { scopes: ["global"] }, { sinceRevision }, undefined, signal)),
+      collect(
+        client.getOperations(
+          documentId,
+          { scopes: ["global"] },
+          { sinceRevision },
+          undefined,
+          signal,
+        ),
+      ),
     nameFor,
   };
 }
