@@ -8,6 +8,11 @@ import { VOCABULARY } from "../../design-system/vocabulary.js";
 import { assistant } from "./assistant.js";
 import type { Plan } from "./assistant-changes.js";
 import type { ChangeContext } from "./assistant-steps.js";
+import {
+  MOST_OF_A_REFUSAL,
+  MOST_OF_AN_ANSWER,
+  planFrom,
+} from "./power-chat-limits.fixture.js";
 
 const MIRA = "0x1111111111111111111111111111111111111111";
 const TOM = "0x2222222222222222222222222222222222222222";
@@ -308,7 +313,12 @@ function space({ types = null as string[] | null, shared = "" } = {}) {
   };
   const offer = (name: string) =>
     assistant.changes.find((one) => one.name === name)!;
-  const plan = (name: string, args: Args) => offer(name).plan(args, ctx);
+  /** As Power Chat has it: it refuses a plan that is too big for a card. */
+  const plan = async (name: string, args: Args, now = ctx.now) => {
+    const made = await offer(name).plan(args, { ...ctx, now });
+    planFrom(made);
+    return made;
+  };
   const run = (
     name: string,
     { todo }: Pick<Plan, "todo">,
@@ -319,7 +329,18 @@ function space({ types = null as string[] | null, shared = "" } = {}) {
       ...more,
     });
   const global = (id: string) => documents.get(id)?.doc.state.global as Global;
-  return { plan, run, global, sent, asked, trouble, documents, files, change };
+  return {
+    ctx,
+    plan,
+    run,
+    global,
+    sent,
+    asked,
+    trouble,
+    documents,
+    files,
+    change,
+  };
 }
 const said = ({ lines }: Plan) =>
   lines.map(
@@ -605,6 +626,95 @@ describe("noting a talk", () => {
     expect(global("lead").interactions).toMatchObject([
       { status: "CANCELLED", at: "2027-01-06T09:00:00.000Z" },
     ]);
+  });
+
+  // Power Chat plans again at the click, and carries out only what still looks the same.
+  it.each([
+    [{}, 5 * 60_000],
+    [{ day: "2026-12-26" }, 5 * 60_000],
+    [{ day: "2026-12-26" }, 3 * 86_400_000],
+    [{ day: "2026-12-22" }, 3 * 86_400_000],
+    [{ day: "2026-12-26", time: "09:15" }, 3 * 86_400_000],
+  ])("can still be allowed later: %j after %i ms", async (when, later) => {
+    const { plan, run, ctx } = space();
+    // A planned meeting that is over by then changes nothing about it.
+    await run(
+      "note_talk",
+      await plan("note_talk", {
+        ...{ record: "lead", kind: "MEETING", summary: "Kick-off" },
+        ...{ planned: true, day: "2026-12-26", time: "11:02" },
+      }),
+      { changeId: "change-0" },
+    );
+    const talk = { record: "lead", kind: "CALL", summary: "A price.", ...when };
+    const { todo: _, ...before } = await plan("note_talk", talk);
+    const { todo: __, ...then } = await plan(
+      "note_talk",
+      talk,
+      ctx.now + later,
+    );
+    expect(then).toEqual(before);
+    expect(said(before as Plan)[0]).toMatch(
+      "time" in when ? /2026, 09:15 \(Europe/ : /Dec 2026 · A price/,
+    );
+  });
+
+  it("keeps the time of a planned meeting that is cancelled, or held that day", async () => {
+    const base = { record: "lead", kind: "MEETING", summary: "Kick-off" };
+    const when = { planned: true, day: "2026-12-26", time: "10:30" };
+    const later = Date.parse("2026-12-28T10:00:00.000Z");
+    for (const [how, at] of [
+      [{ day: "2026-12-26" }, "2026-12-26T09:30:00.000Z"],
+      [{ day: "2026-12-26", cancelled: true }, "2026-12-26T09:30:00.000Z"],
+      [{ time: "09:45" }, "2026-12-26T08:45:00.000Z"],
+      [{ day: "2026-12-27" }, "2026-12-27T11:00:00.000Z"],
+    ] as const) {
+      const { plan, run, global } = space();
+      const early = Date.parse("2026-12-26T08:00:00.000Z");
+      await run(
+        "note_talk",
+        await plan("note_talk", { ...base, ...when }, early),
+      );
+      const held = { ...base, summary: "Fine.", ...how };
+      const [{ id }] = global("lead").interactions as { id: string }[];
+      const planned = await plan("note_talk", { ...held, meeting: id }, later);
+      await run("note_talk", planned, { changeId: "change-2" });
+      expect(global("lead").interactions).toMatchObject([{ at }]);
+    }
+  });
+
+  it("fits a card and an answer, however many long meetings nobody recorded", async () => {
+    const { plan, run, ctx } = space();
+    const long = "They talked about the price and the pilot. ".repeat(34);
+    const early = ctx.now - 90 * 86_400_000;
+    for (let i = 1; i <= 4; i++) {
+      const meeting = {
+        ...{ record: "lead", kind: "MEETING", summary: `${i} ${long}` },
+        ...{ planned: true, day: `2026-12-0${i}`, time: "10:00" },
+      };
+      await run("note_talk", await plan("note_talk", meeting, early), {
+        changeId: `change-${i + 1}`,
+      });
+    }
+    const talk = { record: "lead", kind: "CALL", summary: long };
+    const planned = await plan("note_talk", talk);
+    const { text } = await run("note_talk", planned);
+    expect(text).toMatch(/of Tue 1 Dec 2026 and 3 more still stand as planned/);
+    expect(text.length).toBeLessThanOrEqual(MOST_OF_AN_ANSWER);
+    const { text: added } = await run(
+      "add_decision",
+      await plan("add_decision", { question: long }),
+    );
+    expect(added).toMatch(/Still open: the question has no owner/);
+    expect(added.length).toBeLessThanOrEqual(MOST_OF_AN_ANSWER);
+    const why = await plan("note_talk", {
+      ...talk,
+      kind: "MEETING",
+      meeting: "x",
+    }).then(String, ({ message }: Error) => message);
+    expect(why.slice(0, MOST_OF_A_REFUSAL)).toMatch(
+      /on Tue 1 Dec 2026 \(\S+\)/,
+    );
   });
 
   it("names one person when whoever asked let it happen", async () => {

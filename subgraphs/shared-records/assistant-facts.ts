@@ -8,6 +8,7 @@ import type { DecisionState } from "document-models/decision";
 import type { LeadState } from "document-models/lead";
 import type { OpportunityState } from "document-models/opportunity";
 import { VOCABULARY } from "../../design-system/vocabulary.js";
+import { localTime } from "../../editors/power-bd/kit/overview/time.js";
 
 /** The kinds of records that can be added or updated. Proposals, markets, the playbook and the investor list are left to their pages. */
 export interface States {
@@ -31,6 +32,12 @@ export interface Names {
   title: (id: string) => string;
   /** A person at an organisation. */
   personAt: (contactId: string, personId: string) => string;
+  /**
+   * The moment of a talk of which only the day was said. The card shows just
+   * the day: the minute would be another one when somebody clicks, and a card
+   * that says something else by then isn't carried out.
+   */
+  dayOnly?: string;
 }
 
 interface Fact {
@@ -60,6 +67,7 @@ export const dayText = (value: string | null | undefined): string | null =>
         .replace(",", "")
     : null;
 
+const dayIn = (value: string, timeZone: string) => dayText(localTime(value, timeZone).day);
 const timeText = (value: string, timeZone: string) =>
   `${new Intl.DateTimeFormat("en-GB", {
     weekday: "short",
@@ -94,7 +102,7 @@ function relationship(state: Relationship, names: Names): Fact[] {
       text: joined(
         word(VOCABULARY.interactionKind, entry.kind),
         word(VOCABULARY.interactionStatus, entry.status),
-        entry.at && timeText(entry.at, entry.timeZone ?? "UTC"),
+        entry.at && (entry.at === names.dayOnly ? dayIn : timeText)(entry.at, entry.timeZone ?? "UTC"),
         entry.teamMembers.length > 0 && `with ${entry.teamMembers.map(names.person).join(", ")}`,
         word(VOCABULARY.interactionOutcome, entry.outcome),
         entry.summary,
@@ -161,6 +169,8 @@ const FACTS: { [K in Kind]: (state: States[K], names: Names) => Fact[] } = {
   ],
 };
 
+/** A name inside a sentence: an answer has 500 letters, a refusal 300, and what matters often comes after the name. */
+export const brief = (name: string, most = 60) => (name.length > most ? `${name.slice(0, most - 1).trimEnd()}…` : name);
 const cut = (text: string) => (text.length > MOST_LINE ? `${text.slice(0, MOST_LINE - 1)}…` : text);
 
 /** What is different, before and after. A new record has no before. */

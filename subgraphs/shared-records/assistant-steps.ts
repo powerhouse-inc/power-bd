@@ -26,6 +26,7 @@ import {
   type Share,
 } from "../../editors/power-bd/kit/share/share.js";
 import {
+  brief,
   difference,
   type Kind,
   type Names,
@@ -459,7 +460,7 @@ async function add(
   ).catch((error: unknown) => {
     const why = error instanceof Error ? error.message : NOT_TAKEN;
     throw new Error(
-      `The ${NOUNS[step.type]} “${step.name}” was added, but it is still empty: somebody has to fill it in or delete it in Power BD. ${why}`,
+      `The ${NOUNS[step.type]} “${brief(step.name)}” was added, but it is still empty: somebody has to fill it in or delete it in Power BD. ${why}`,
       {
         cause: error,
       },
@@ -504,7 +505,7 @@ export async function carryOut(
     const item = space.record(step.id);
     if (revisionOf(item) !== step.revision)
       throw new Error(
-        `“${titleOf(item)}” was changed since this was shown. Nothing was done.`,
+        `“${brief(titleOf(item))}” was changed since this was shown. Nothing was done.`,
       );
     const refusal =
       step.act === "delete" ? deleteRefusal(space, step.id) : null;
@@ -525,7 +526,7 @@ export async function carryOut(
         documents.push(
           await add(ctx, step, todo.at, (id) => ids.set(step.as, id), filling),
         );
-        done.push(`The ${NOUNS[step.type]} “${step.name}” was added.`);
+        done.push(`The ${NOUNS[step.type]} “${brief(step.name)}” was added.`);
         continue;
       }
       const item = space.record(step.id);
@@ -534,7 +535,7 @@ export async function carryOut(
         const isGone = async () =>
           typesById(await nodesOf(ctx)).has(step.id) ? NOT_TAKEN : null;
         await made(ctx.change(null, DELETE, { id: step.id }), isGone);
-        done.push(`“${title}” was deleted.`);
+        done.push(`“${brief(title)}” was deleted.`);
         continue;
       }
       await execute(
@@ -576,5 +577,5 @@ async function whatChanged(
     NO_NAMES,
   );
   const labels = [...new Set(lines.map(({ label }) => label.toLowerCase()))];
-  return `The ${NOUNS[type]} “${title}” was changed: ${labels.join(", ")}.`;
+  return `The ${NOUNS[type]} “${brief(title)}” was changed: ${labels.join(", ")}.`;
 }

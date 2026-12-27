@@ -13,7 +13,7 @@ import { localTime, zonedInstant } from "../../editors/power-bd/kit/overview/tim
 import { leadMoveCard, leadStatusMove, opportunityMoveCard, type MoveOutcome } from "../../editors/power-bd/kit/overview-view/move.js";
 import { opportunityStatusMove } from "../../editors/power-bd/kit/overview-view/status-moves.js";
 import { deleteWords } from "../../editors/power-bd/kit/record-delete/index.js";
-import { dayText, difference, type Kind, type Line, type Names, type States } from "./assistant-facts.js";
+import { brief, dayText, difference, type Kind, type Line, type Names, type States } from "./assistant-facts.js";
 import { spaceOf, type AssistantContext, type Item, type Space } from "./assistant-records.js";
 import {
   carryOut,
@@ -125,6 +125,9 @@ class Work {
   readonly added: { as: string; name: string; draft: Draft<Kind> }[] = [];
   readonly changed: { item: Item; draft: Draft<Kind> }[] = [];
 
+  /** See `Names.dayOnly`. */
+  dayOnly?: string;
+
   constructor(readonly space: Space) {}
 
   add<K extends Kind>(as: string, type: K, name: string): Draft<K> {
@@ -138,7 +141,7 @@ class Work {
     const item = this.space.record(id);
     const type = item.documentType;
     if (!isKind(type) || !types.includes(type))
-      throw new Error(`“${titleOf(item)}” isn't ${types.map(withArticle).join(" or ")}. This is only for those.`);
+      throw new Error(`“${brief(titleOf(item))}” isn't ${types.map(withArticle).join(" or ")}. This is only for those.`);
     const known = this.changed.find((one) => one.item.id === id);
     if (known) return known.draft;
     const draft = new Draft<Kind>(type, globalOf(type, item), this.space.now);
@@ -155,6 +158,7 @@ class Work {
     };
     return {
       person: this.space.personName,
+      dayOnly: this.dayOnly,
       title: (id) => {
         const added = this.added.find(({ as }) => draftId(as) === id);
         if (added) return `${added.name} (new)`;
@@ -165,8 +169,12 @@ class Work {
     };
   }
 
-  /** `main` is what it is about; the lines of any other record say which one they are of. */
-  plan(change: string, title: string, main: Kind, open: readonly string[] = []): Plan {
+  /**
+   * `main` is what it is about; the lines of any other record say which one they are of.
+   * `overdue` is open too, but comes with time alone, so only the answer says it:
+   * a card that says something else when somebody clicks isn't carried out.
+   */
+  plan(change: string, title: string, main: Kind, open: readonly string[] = [], overdue: readonly string[] = []): Plan {
     const lines = [...this.added, ...this.changed].flatMap(({ draft }) => {
       const isNew = this.added.some((one) => one.draft === draft);
       const own = difference(draft.type, isNew ? null : draft.before, draft.state, this.names);
@@ -176,8 +184,8 @@ class Work {
     if (lines.length === 0) throw new Error("Nothing would change: it says so already.");
     if ([...this.added, ...changed].some(({ draft }) => draft.actions.some(isSigned)))
       lines.push({ label: "Written by", after: "The text ends with the bot's name, who asked for it and who agreed." });
-    const still = open.length > 0 ? `${open.join("; ")}.` : undefined;
-    if (still) lines.push({ label: "Still open after this", after: still });
+    if (open.length > 0) lines.push({ label: "Still open after this", after: `${open.join("; ")}.` });
+    const still = [...open, ...overdue].join("; ");
     const steps: Step[] = [
       ...this.added.map(({ as, name, draft }) => ({ act: "add" as const, as, type: draft.type, name, actions: draft.actions })),
       ...changed.map(({ item, draft }) => ({
@@ -193,7 +201,7 @@ class Work {
       lines,
       touches: [...(this.added.length > 0 ? [this.space.driveId] : []), ...changed.map(({ item }) => item.id)],
       basis: basisOf(changed.map(({ item }) => item)),
-      todo: { change, at: this.space.now, steps, ...(still && { open: still }) },
+      todo: { change, at: this.space.now, steps, ...(still && { open: `${still}.` }) },
     };
   }
 }
@@ -214,7 +222,7 @@ function related(draft: Draft<Kind>, what: string): Related {
   if (!isOf(draft, "powerbd/lead") && !isOf(draft, "powerbd/opportunity"))
     throw new Error(`${capital(withArticle(draft.type))} has no ${what}. Leads and funding opportunities do.`);
   const { status, name } = draft.state;
-  if (status === "WON" || status === "LOST" || isClosed(status)) throw new Error(`“${name ?? "It"}” is closed, so it gets no new ${what}.`);
+  if (status === "WON" || status === "LOST" || isClosed(status)) throw new Error(`“${brief(name ?? "It")}” is closed, so it gets no new ${what}.`);
   return draft;
 }
 
@@ -429,7 +437,7 @@ const noteTalk: ChangeKind = {
     summary: text(`What was said and with whom, in a line or two; for a planned meeting, what it is about. ${NOT_CONFIDENTIAL}`),
     meeting: text("The id or the text of a meeting that the record has as SCHEDULED, to say how it went, to move it (planned with a new day and time), or that it was cancelled."),
     cancelled: yes("With meeting: true when it doesn't take place. The summary says why."),
-    day: text("The day it was or will be, like 2027-01-08. Without it, today."),
+    day: text("The day it was or will be, like 2027-01-08. Give it for today too. Not needed for a planned meeting that took place when it was planned."),
     time: text("The time on that day in the team's time zone, like 14:30. A planned meeting needs it."),
     planned: yes("True for a meeting that is still to come."),
     team: text("Who of the team took part or will: names, with commas between them."),
@@ -457,8 +465,13 @@ const noteTalk: ChangeKind = {
     if (meeting && kind !== "MEETING") throw new Error("Only a meeting is planned, so say MEETING.");
     const scheduled = meeting ? scheduledIn(draft, meeting) : null;
     const now = localTime(space.now, space.zone);
+    const was = scheduled?.at ? localTime(scheduled.at, space.zone).day : null;
+    // Cancelled, or held on the day it was planned for: it keeps its time, unless somebody says another.
+    const keeps = scheduled?.at && (cancelled || (!time && (!day || day === was))) ? scheduled.at : null;
+    const on = day ?? was ?? now.day;
     // A day alone: at noon, so that it is that day for everybody who looks at it.
-    const at = !day && !time ? (scheduled?.at ?? space.now) : zonedInstant(day ?? now.day, time ?? (day === now.day ? now.time : "12:00"), space.zone);
+    const at = keeps ?? zonedInstant(on, time ?? (on === now.day ? now.time : "12:00"), space.zone);
+    if (!keeps && !time) work.dayOnly = at;
     if (!cancelled && planned !== at > space.now)
       throw new Error(planned ? "That is in the past, so it can't be planned any more." : "That is still to come. Only a meeting can be planned.");
     const team = (given.text("team") ?? "").split(",").flatMap((name) => (name.trim() ? [space.member(name.trim())] : []));
@@ -489,7 +502,7 @@ const noteTalk: ChangeKind = {
       : planned
         ? `Plan a meeting for “${title}”`
         : `Note a talk on “${title}”`;
-    return work.plan(change, says, draft.type, openAfterTalk(draft, { planned, cancelled, isOther: !scheduled }, space));
+    return work.plan(change, says, draft.type, openAfterTalk(draft, { planned, cancelled, isOther: !scheduled }), notRecorded(draft, space));
   },
 };
 
@@ -498,23 +511,30 @@ function scheduledIn({ state }: Related, wanted: string) {
   const all = state.interactions.filter(({ status }) => status === "SCHEDULED");
   const found = all.filter(({ id, summary }) => id === wanted || summary?.trim().toLowerCase() === wanted.toLowerCase());
   if (found.length === 1) return found[0];
-  const are = all.map(({ id, summary, at }) => `“${summary ?? "Meeting"}” on ${dayText(at) ?? "an unknown day"} (${id})`).join(", ");
+  const are = all.map(({ id, summary, at }) => `“${brief(summary ?? "Meeting", 40)}” on ${dayText(at) ?? "an unknown day"} (${id})`).join(", ");
   throw new Error(`${found.length > 1 ? "More than one planned meeting says that. Give its id" : "There is no planned meeting like that"}. ${all.length > 0 ? `Planned are: ${are}.` : "None is planned."}`);
 }
 
 /** What a talk leaves to do: the app moves no lead by itself, and tells nobody. */
-function openAfterTalk(draft: Related, { planned, cancelled, isOther }: { planned: boolean; cancelled: boolean; isOther: boolean }, { now }: Space): string[] {
+function openAfterTalk(draft: Related, { planned, cancelled, isOther }: { planned: boolean; cancelled: boolean; isOther: boolean }): string[] {
   const { interactions } = draft.state;
   const status = draft.type === "powerbd/lead" ? draft.state.status : null;
   const behind = planned ? ["TO_CONTACT", "IN_TOUCH"] : cancelled ? ["MEETING_SET"] : ["TO_CONTACT", "MEETING_SET"];
-  const past = interactions.filter((one) => one.status === "SCHEDULED" && one.at && one.at < now);
   return [
     ...(planned || cancelled ? ["nobody is invited or told by this"] : []),
     ...(isOther && interactions.at(-1)?.teamMembers.length === 0 ? ["it doesn't say who of the team takes part"] : []),
     ...(status && behind.includes(status) ? [`the lead still stands at “${VOCABULARY.leadStatus.find(({ value }) => value === status)?.label}”`] : []),
     ...(lacksNextStep(draft) ? ["there is no next step"] : []),
-    ...past.map(({ summary, at }) => `the meeting “${summary ?? ""}” of ${dayText(at)} still stands as planned, not as held`),
   ];
+}
+
+/** Planned meetings that are over, and of which nobody has said how they went. */
+function notRecorded({ state }: Related, { now }: Space): string[] {
+  const past = state.interactions.filter(({ status, at }) => status === "SCHEDULED" && at && at < now);
+  const more = past.length - 1;
+  return past.slice(0, 1).map(({ summary, at }) =>
+    `the meeting “${brief(summary ?? "")}” of ${dayText(at)}${more > 0 ? ` and ${more} more` : ""} still ${more > 0 ? "stand" : "stands"} as planned, not as held`,
+  );
 }
 
 /** The moves that can be taken back. All others are in LEAD_ENDS and CALL_ENDS, for which somebody always has to click. */
@@ -606,7 +626,7 @@ function changeStep(draft: Related, given: Given, { member }: Space): void {
   const found = open.filter((step) => step.id === wanted || step.text.trim().toLowerCase() === wanted.toLowerCase());
   if (found.length !== 1)
     throw new Error(
-      `${found.length > 1 ? "More than one open next step says that" : "There is no open next step like that"}. ${open.length > 0 ? `Open are: ${open.map((step) => `“${step.text}”`).join(", ")}.` : "None is open."}`,
+      `${found.length > 1 ? "More than one open next step says that" : "There is no open next step like that"}. ${open.length > 0 ? `Open are: ${open.map((step) => `“${brief(step.text, 40)}”`).join(", ")}.` : "None is open."}`,
     );
   const [{ id }] = found;
   if (given.has("next_step", "next_step_due", "next_step_owner")) {
