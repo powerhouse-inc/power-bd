@@ -13,7 +13,7 @@ import { localTime, zonedInstant } from "../../editors/power-bd/kit/overview/tim
 import { leadMoveCard, leadStatusMove, opportunityMoveCard, type MoveOutcome } from "../../editors/power-bd/kit/overview-view/move.js";
 import { opportunityStatusMove } from "../../editors/power-bd/kit/overview-view/status-moves.js";
 import { deleteWords } from "../../editors/power-bd/kit/record-delete/index.js";
-import { difference, type Kind, type Line, type Names, type States } from "./assistant-facts.js";
+import { dayText, difference, type Kind, type Line, type Names, type States } from "./assistant-facts.js";
 import { spaceOf, type AssistantContext, type Item, type Space } from "./assistant-records.js";
 import {
   carryOut,
@@ -166,7 +166,7 @@ class Work {
   }
 
   /** `main` is what it is about; the lines of any other record say which one they are of. */
-  plan(change: string, title: string, main: Kind): Plan {
+  plan(change: string, title: string, main: Kind, open: readonly string[] = []): Plan {
     const lines = [...this.added, ...this.changed].flatMap(({ draft }) => {
       const isNew = this.added.some((one) => one.draft === draft);
       const own = difference(draft.type, isNew ? null : draft.before, draft.state, this.names);
@@ -176,6 +176,8 @@ class Work {
     if (lines.length === 0) throw new Error("Nothing would change: it says so already.");
     if ([...this.added, ...changed].some(({ draft }) => draft.actions.some(isSigned)))
       lines.push({ label: "Written by", after: "The text ends with the bot's name, who asked for it and who agreed." });
+    const still = open.length > 0 ? `${open.join("; ")}.` : undefined;
+    if (still) lines.push({ label: "Still open after this", after: still });
     const steps: Step[] = [
       ...this.added.map(({ as, name, draft }) => ({ act: "add" as const, as, type: draft.type, name, actions: draft.actions })),
       ...changed.map(({ item, draft }) => ({
@@ -191,7 +193,7 @@ class Work {
       lines,
       touches: [...(this.added.length > 0 ? [this.space.driveId] : []), ...changed.map(({ item }) => item.id)],
       basis: basisOf(changed.map(({ item }) => item)),
-      todo: { change, at: this.space.now, steps },
+      todo: { change, at: this.space.now, steps, ...(still && { open: still }) },
     };
   }
 }
@@ -230,8 +232,15 @@ function addNextStep(draft: Related, given: Given, { member }: Space): void {
     dueDate: given.day("next_step_due") ?? null,
   });
 }
+/** What a card and an answer say that a record lacks: the pages leave it blank, and the Overview calls it slipping. */
+const without = (what: string, ...lacks: (string | false)[]) => {
+  const missing = lacks.filter(Boolean);
+  return missing.length > 0 ? [`${what} has no ${missing.join(", no ")}`] : [];
+};
+const lacksNextStep = ({ state }: Related) => state.nextSteps.every(({ doneAt }) => doneAt);
+
 const NEXT_STEP = {
-  next_step: text("A next step to add: what has to be done."),
+  next_step: text("A next step to add: what has to be done, as somebody said it."),
   next_step_due: text("The day the next step is due, like 2027-01-08."),
   next_step_owner: text("Who does the next step: the name of somebody on the team. Without it, whoever owns the record."),
 };
@@ -325,13 +334,13 @@ const addLead: ChangeKind = {
   label: "Add a lead",
   about: "Adds a lead with its organisation, a person there, an owner and a next step.",
   description:
-    "Add a lead: a customer, partner, exchange or investor that the team talks to or wants to. Look first whether there is one already. The lead starts at To contact; move it on afterwards.",
+    "Add a lead: a customer, partner, exchange or investor that the team talks to or wants to. Look first whether there is one already. A lead is whole with an organisation, an owner and a next step with its day: ask for those that nobody gave, in one go, and leave out what they don't know. Without an owner or a next step it stands among what needs attention. It starts at To contact: if they talked already, note that with note_talk and move it on with update_record once it is there. Outreach messages, angles, a proposal and a person's role in the deal are added on its page.",
   properties: {
     name: text("What the lead is about, such as “Pilot with Kelvar Institute”."),
     kind: oneOf(values(VOCABULARY.relationshipKind).filter((value) => value !== "FUNDING"), "What kind of relationship it is."),
     organisation: text("Who it is with: the id of an organisation, or its name. One that isn't there yet is added."),
-    owner: text("Who on the team owns it, by name."),
-    came_from: oneOf(values(VOCABULARY.leadSource), "How it came about."),
+    owner: text("Who on the team owns it, by name. Ask; whoever writes to you isn't it by itself."),
+    came_from: oneOf(values(VOCABULARY.leadSource), "How it came about, if somebody said so."),
     came_from_detail: text("Which event, person or campaign."),
     expected_close: text("The day we expect to close it, like 2027-03-31."),
     ...PERSON,
@@ -364,7 +373,12 @@ const addLead: ChangeKind = {
     if (organisation && personId)
       lead.do("LINK_CONTACT", { id: fresh("link"), contactId: organisation.id, personId, role: given.text("person_role") });
     addNextStep(lead, given, space);
-    return work.plan(change, `Add the lead “${name}”`, "powerbd/lead");
+    const { state } = lead;
+    const open = [
+      ...without("the lead", !state.organisationId && "organisation", !state.owner && "owner", lacksNextStep(lead) && "next step"),
+      ...without("its next step", state.nextSteps.some(({ dueDate }) => !dueDate) && "day by which it is due"),
+    ];
+    return work.plan(change, `Add the lead “${name}”`, "powerbd/lead", open);
   },
 };
 
@@ -373,7 +387,7 @@ const addContact: ChangeKind = {
   label: "Add an organisation or a person",
   about: "Adds an organisation, or a person to one that is there already.",
   description:
-    "Add an organisation with its details and a person there, or add a person to an organisation that is there already. Look first whether it is there. To correct what an organisation says, update the record instead.",
+    "Add an organisation with its details and a person there, or add a person to an organisation that is there already. Look first whether it is there, also under another spelling. Take addresses and numbers only as somebody gave them. This doesn't make a lead of it, nor link the person to one: add_lead does both, and for a lead that is there somebody links them on its page. To correct what an organisation says, update the record instead.",
   properties: {
     organisation: text("The name of the new organisation; or, to add a person to one that is there, its id or name."),
     website: text("Of a new organisation: its website."),
@@ -408,15 +422,17 @@ const noteTalk: ChangeKind = {
   label: "Note a talk or plan a meeting",
   about: "Writes a meeting, call, email or message into a record's history, with a next step if there is one.",
   description:
-    "Write down what was talked about with somebody: into the history of an open lead or funding opportunity, with how it went and the next step. Or plan a meeting that is still to come.",
+    "Write down what was talked about with somebody: into the history of an open lead or funding opportunity, with how it went and the next step. Or plan a meeting that is still to come. If the talk was a meeting that the record has as SCHEDULED, give that one as meeting: a second entry would leave it standing as not recorded. Ask who of the team took part and what comes next if nobody said so. Noting a talk doesn't move the lead: propose its new status with update_record afterwards (IN_TOUCH after a first talk, MEETING_SET, MET). Nobody is invited or told by any of this.",
   properties: {
     record: text("The id of the lead or funding opportunity."),
     kind: oneOf(["MEETING", "CALL", "EMAIL", "MESSAGE"], "What it was."),
-    summary: text(`What was said, in a line or two; for a planned meeting, what it is about. ${NOT_CONFIDENTIAL}`),
+    summary: text(`What was said and with whom, in a line or two; for a planned meeting, what it is about. ${NOT_CONFIDENTIAL}`),
+    meeting: text("The id or the text of a meeting that the record has as SCHEDULED, to say how it went, to move it (planned with a new day and time), or that it was cancelled."),
+    cancelled: yes("With meeting: true when it doesn't take place. The summary says why."),
     day: text("The day it was or will be, like 2027-01-08. Without it, today."),
     time: text("The time on that day in the team's time zone, like 14:30. A planned meeting needs it."),
     planned: yes("True for a meeting that is still to come."),
-    team: text("Who of the team took part: names, with commas between them."),
+    team: text("Who of the team took part or will: names, with commas between them."),
     outcome: oneOf(values(VOCABULARY.interactionOutcome), "How it went, only if somebody said so."),
     ...NEXT_STEP,
   },
@@ -435,27 +451,71 @@ const noteTalk: ChangeKind = {
     const time = given.text("time");
     if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error(`“${time}” isn't a time. Give it like 14:30.`);
     if (planned && !(day && time)) throw new Error("Say on which day and at what time the meeting is.");
+    const meeting = given.text("meeting");
+    const cancelled = given.yes("cancelled") ?? false;
+    if (cancelled && (!meeting || planned || outcome)) throw new Error("Say which planned meeting is cancelled, and nothing about how it went.");
+    if (meeting && kind !== "MEETING") throw new Error("Only a meeting is planned, so say MEETING.");
+    const scheduled = meeting ? scheduledIn(draft, meeting) : null;
     const now = localTime(space.now, space.zone);
     // A day alone: at noon, so that it is that day for everybody who looks at it.
-    const at = !day && !time ? space.now : zonedInstant(day ?? now.day, time ?? (day === now.day ? now.time : "12:00"), space.zone);
-    if (planned !== at > space.now)
+    const at = !day && !time ? (scheduled?.at ?? space.now) : zonedInstant(day ?? now.day, time ?? (day === now.day ? now.time : "12:00"), space.zone);
+    if (!cancelled && planned !== at > space.now)
       throw new Error(planned ? "That is in the past, so it can't be planned any more." : "That is still to come. Only a meeting can be planned.");
     const team = (given.text("team") ?? "").split(",").flatMap((name) => (name.trim() ? [space.member(name.trim())] : []));
-    draft.do("ADD_INTERACTION", {
-      id: fresh("talk"),
-      kind,
-      status: planned ? "SCHEDULED" : "HELD",
-      at,
-      timeZone: space.zone,
-      summary,
-      teamMembers: [...new Set(team)],
-    });
-    if (outcome) draft.do("SET_INTERACTION_OUTCOME", { id: fresh("talk"), outcome });
+    const id = scheduled?.id ?? fresh("talk");
+    if (scheduled)
+      draft.do("UPDATE_INTERACTION", {
+        id,
+        status: cancelled ? "CANCELLED" : planned ? "SCHEDULED" : "HELD",
+        at,
+        summary: below(scheduled.summary, summary),
+        ...(team.length > 0 && { teamMembers: [...new Set(team)] }),
+      });
+    else
+      draft.do("ADD_INTERACTION", {
+        id,
+        kind,
+        status: planned ? "SCHEDULED" : "HELD",
+        at,
+        timeZone: space.zone,
+        summary,
+        teamMembers: [...new Set(team)],
+      });
+    if (outcome) draft.do("SET_INTERACTION_OUTCOME", { id, outcome });
     addNextStep(draft, given, space);
     const title = titleOf(work.changed[0].item);
-    return work.plan(change, planned ? `Plan a meeting for “${title}”` : `Note a talk on “${title}”`, draft.type);
+    const says = scheduled
+      ? `${cancelled ? "Cancel" : planned ? "Move" : "Note how it went:"} the meeting for “${title}”`
+      : planned
+        ? `Plan a meeting for “${title}”`
+        : `Note a talk on “${title}”`;
+    return work.plan(change, says, draft.type, openAfterTalk(draft, { planned, cancelled, isOther: !scheduled }, space));
   },
 };
+
+/** A meeting that the record still has as planned, by its id or its text. */
+function scheduledIn({ state }: Related, wanted: string) {
+  const all = state.interactions.filter(({ status }) => status === "SCHEDULED");
+  const found = all.filter(({ id, summary }) => id === wanted || summary?.trim().toLowerCase() === wanted.toLowerCase());
+  if (found.length === 1) return found[0];
+  const are = all.map(({ id, summary, at }) => `“${summary ?? "Meeting"}” on ${dayText(at) ?? "an unknown day"} (${id})`).join(", ");
+  throw new Error(`${found.length > 1 ? "More than one planned meeting says that. Give its id" : "There is no planned meeting like that"}. ${all.length > 0 ? `Planned are: ${are}.` : "None is planned."}`);
+}
+
+/** What a talk leaves to do: the app moves no lead by itself, and tells nobody. */
+function openAfterTalk(draft: Related, { planned, cancelled, isOther }: { planned: boolean; cancelled: boolean; isOther: boolean }, { now }: Space): string[] {
+  const { interactions } = draft.state;
+  const status = draft.type === "powerbd/lead" ? draft.state.status : null;
+  const behind = planned ? ["TO_CONTACT", "IN_TOUCH"] : cancelled ? ["MEETING_SET"] : ["TO_CONTACT", "MEETING_SET"];
+  const past = interactions.filter((one) => one.status === "SCHEDULED" && one.at && one.at < now);
+  return [
+    ...(planned || cancelled ? ["nobody is invited or told by this"] : []),
+    ...(isOther && interactions.at(-1)?.teamMembers.length === 0 ? ["it doesn't say who of the team takes part"] : []),
+    ...(status && behind.includes(status) ? [`the lead still stands at “${VOCABULARY.leadStatus.find(({ value }) => value === status)?.label}”`] : []),
+    ...(lacksNextStep(draft) ? ["there is no next step"] : []),
+    ...past.map(({ summary, at }) => `the meeting “${summary ?? ""}” of ${dayText(at)} still stands as planned, not as held`),
+  ];
+}
 
 /** The moves that can be taken back. All others are in LEAD_ENDS and CALL_ENDS, for which somebody always has to click. */
 const LEAD_MOVES = ["TO_CONTACT", "IN_TOUCH", "MEETING_SET", "MET", "PROPOSAL", "PARKED"];
@@ -466,7 +526,7 @@ const updateRecord: ChangeKind = {
   label: "Update a record",
   about: "Changes the status, owner, next steps, days or notes of a lead, a funding opportunity, an organisation or a decision.",
   description:
-    "Change what an open record says: give the record's id and only what is to be different. Read the record first. Its name, its confidential items and what is already in its history can't be changed here.",
+    "Change what an open record says: give the record's id and only what is to be different. Read the record first. Days, owners and reasons come from people or a record: ask, don't guess. When you park a lead, ask when to look at it again and add that as next_step with its day, or nobody is reminded. When a step is done, ask for the next one. Its name, its confidential items and what is already in its history can't be changed here.",
   properties: {
     record: text("The id of the lead, funding opportunity, organisation or decision."),
     status: oneOf(
@@ -566,7 +626,7 @@ const addDecision: ChangeKind = {
   label: "Put up a question for decision",
   about: "Adds an open company decision. Only people answer it, in Power BD.",
   description:
-    "Add a question that the company has to decide, for a person to answer in Power BD. If a lead waits on it, give the lead's id, and it is linked there. This never gives the answer.",
+    "Add a question that the company has to decide, for a person to answer in Power BD. If a lead waits on it, give the lead's id, and it is linked there; that a funding opportunity waits on it, people say on its page. Ask who sees to it and by when: without a day nothing ever says that it is overdue. This never gives the answer, and nobody is told that the question is there.",
   properties: {
     question: text("What has to be decided, as a question."),
     context: text(`What one needs to know to decide it. ${NOT_CONFIDENTIAL}`),
@@ -589,7 +649,8 @@ const addDecision: ChangeKind = {
       work
         .change(lead, ["powerbd/lead"])
         .do("ADD_REFERENCE", { id: fresh("reference"), kind: "DECISION", documentId: fresh("decision"), title: question });
-    return work.plan(change, `Put up for decision: “${question}”`, "powerbd/decision");
+    const open = without("the question", !owner && "owner", !day && "day by which it must be decided");
+    return work.plan(change, `Put up for decision: “${question}”`, "powerbd/decision", open);
   },
 };
 
@@ -601,7 +662,7 @@ const finalStep: ChangeKind = {
   label: "Close a record or take a final step",
   about: "Marks a lead won or lost, moves a funding opportunity on after the go decision, or withdraws a decision. It can't be taken back.",
   description:
-    "Take a step that can't be taken back: close a lead as won or lost, move a funding opportunity on after the go decision or close it, or withdraw an open decision. Only when somebody asks for it. Go or no-go itself is decided by people in Power BD.",
+    "Take a step that can't be taken back: close a lead as won or lost, move a funding opportunity on after the go decision or close it, or withdraw an open decision. Only when somebody asks for it. Go or no-go itself, and marking a submission, is for people in Power BD; SUBMITTED works only once somebody marked it. Ask for the reason, don't make one up.",
   properties: {
     record: text("The id of the lead, funding opportunity or decision."),
     status: oneOf(

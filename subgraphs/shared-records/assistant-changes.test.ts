@@ -416,6 +416,21 @@ describe("adding", () => {
     expect(other.documents[1].id).not.toBe(first.documents[1].id);
   });
 
+  it("says what a lead and a question still lack, before and after", async () => {
+    const { plan, run } = space();
+    const lead = await plan("add_lead", { name: "Bare", kind: "SALES" });
+    const lacks = "the lead has no organisation, no owner, no next step.";
+    expect(said(lead)).toContain(`Still open after this: ${lacks}`);
+    expect((await run("add_lead", lead)).text).toBe(
+      `The lead “Bare” was added. Still open: ${lacks}`,
+    );
+    const question = await plan("add_decision", { question: "Go on?" });
+    expect(said(question)).toContain(
+      "Still open after this: the question has no owner, no day by which it must be decided.",
+    );
+    expect(said(await plan("add_lead", LEAD)).join()).not.toContain("Still");
+  });
+
   it("takes the organisation and the person that are there", async () => {
     const { plan } = space();
     const planned = await plan("add_lead", {
@@ -498,8 +513,11 @@ describe("noting a talk", () => {
     expect(said(planned)).toEqual([
       "History: Call · Held · Tue 22 Dec 2026, 14:30 (Europe/Zurich) · with Mira Holt, Tom Reed · Went well · They want a price.",
       "Written by: The text ends with the bot's name, who asked for it and who agreed.",
+      "Still open after this: the lead still stands at “To contact”.",
     ]);
-    await run("note_talk", planned);
+    expect((await run("note_talk", planned)).text).toBe(
+      "The lead “Marnoble: pilot” was changed: history. Still open: the lead still stands at “To contact”.",
+    );
     expect(global("lead").interactions).toMatchObject([
       {
         ...{
@@ -511,6 +529,81 @@ describe("noting a talk", () => {
         summary:
           "They want a price.\n(Written by the bot Nova. Mira Holt asked for it, Tom Reed agreed.)",
       },
+    ]);
+  });
+
+  it("says of a planned meeting how it went, instead of leaving it as not recorded", async () => {
+    const { plan, run, global } = space();
+    const base = { record: "lead", kind: "MEETING" };
+    const kickoff = {
+      ...base,
+      summary: "Kick-off",
+      planned: true,
+      day: "2027-01-06",
+      time: "10:00",
+      team: "Mira",
+    };
+    const planned = await plan("note_talk", kickoff);
+    expect((await run("note_talk", planned)).text).toContain(
+      "Still open: nobody is invited or told by this; the lead still stands at “To contact”.",
+    );
+    const [{ id }] = global("lead").interactions as { id: string }[];
+
+    await expect(
+      plan("note_talk", { ...base, summary: "x", meeting: "Lunch" }),
+    ).rejects.toThrow(`Planned are: “Kick-off`);
+    await expect(
+      plan("note_talk", { ...base, summary: "Fine.", meeting: id }),
+    ).rejects.toThrow("still to come");
+
+    const moved = await plan("note_talk", {
+      ...kickoff,
+      summary: "They asked for it.",
+      meeting: id,
+      day: "2027-01-07",
+    });
+    expect(moved.title).toBe("Move the meeting for “Marnoble: pilot”");
+    await run("note_talk", moved, { changeId: "change-2" });
+    const held = await plan("note_talk", {
+      ...base,
+      summary: "They want a pilot.",
+      meeting: id,
+      day: "2026-12-23",
+      time: "10:00",
+      outcome: "POSITIVE",
+    });
+    await run("note_talk", held, { changeId: "change-3" });
+    expect(global("lead").interactions).toMatchObject([
+      {
+        id,
+        status: "HELD",
+        at: "2026-12-23T09:00:00.000Z",
+        outcome: "POSITIVE",
+        teamMembers: [MIRA],
+        summary: expect.stringMatching(
+          /^Kick-off[^]*They asked for it\.[^]*They want a pilot\./,
+        ) as string,
+      },
+    ]);
+  });
+
+  it("cancels a planned meeting", async () => {
+    const { plan, run, global } = space();
+    const base = { record: "lead", kind: "MEETING", team: "Mira" };
+    const when = { planned: true, day: "2027-01-06", time: "10:00" };
+    await run(
+      "note_talk",
+      await plan("note_talk", { ...base, ...when, summary: "Kick-off" }),
+    );
+    const [{ id }] = global("lead").interactions as { id: string }[];
+    const off = { ...base, summary: "They are ill.", meeting: id };
+    await expect(
+      plan("note_talk", { ...base, summary: "x", cancelled: true }),
+    ).rejects.toThrow("Say which planned meeting is cancelled");
+    const planned = await plan("note_talk", { ...off, cancelled: true });
+    await run("note_talk", planned, { changeId: "change-2" });
+    expect(global("lead").interactions).toMatchObject([
+      { status: "CANCELLED", at: "2027-01-06T09:00:00.000Z" },
     ]);
   });
 

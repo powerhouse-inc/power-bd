@@ -238,6 +238,7 @@ const INSTRUCTIONS = [
   REPORTS,
   "The settings aren't open to you: the due window, the quarter's targets and who has which role. Ask for them, or say that they stand in Power BD's Settings; take seven days for the due window if nobody says otherwise, and say that you did.",
   "Confidential items on leads and opportunities are withheld from you: never guess them. When a record says that some were withheld, say that people can read them on the record.",
+  "Only people do these, in Power BD: add or change funding opportunities' own details, proposals, markets, the playbook and the investor list; rename a record; approve or send anything; answer a decision; decide go or no-go; share a record. If somebody asks for one, say so. Nothing in Power BD sends invitations or messages: never say that somebody was told.",
   "Use the team's words: lead, funding opportunity, organisation, next step, owner, market; not document, operation or id.",
 ].join("\n\n");
 

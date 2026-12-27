@@ -65,6 +65,8 @@ export interface Todo {
   /** When it was planned: part of what a new record's id is made from. */
   at: string;
   steps: Step[];
+  /** What the record still lacks after it, for the answer; older plans have none. */
+  open?: string;
 }
 
 export interface ChangeContext extends AssistantContext {
@@ -117,6 +119,7 @@ const ACTIONS = new Set([
   "UPDATE_NEXT_STEP",
   "COMPLETE_NEXT_STEP",
   "ADD_INTERACTION",
+  "UPDATE_INTERACTION",
   "SET_INTERACTION_OUTCOME",
   "LINK_CONTACT",
   "ADD_REFERENCE",
@@ -455,9 +458,12 @@ async function add(
     step.actions.map((action) => filled(action, filling)),
   ).catch((error: unknown) => {
     const why = error instanceof Error ? error.message : NOT_TAKEN;
-    throw new Error(`It was added, but it is still empty. ${why}`, {
-      cause: error,
-    });
+    throw new Error(
+      `The ${NOUNS[step.type]} “${step.name}” was added, but it is still empty: somebody has to fill it in or delete it in Power BD. ${why}`,
+      {
+        cause: error,
+      },
+    );
   });
   return { id, title: step.name };
 }
@@ -549,6 +555,7 @@ export async function carryOut(
       );
     }
   }
+  if (todo.open) done.push(`Still open: ${todo.open}`);
   return { text: done.join(" "), documents };
 }
 
