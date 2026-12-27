@@ -115,6 +115,38 @@ async function namesFor(
 
 const UNREADABLE = /forbidden|not found|unauthenticated/i;
 
+/** One record of the space that the bot may read, or undefined. */
+async function openItem(
+  ctx: AssistantContext,
+  id: string,
+): Promise<Item | undefined> {
+  try {
+    const item = await itemOf(ctx, id);
+    return item && isOpen(ctx, item.documentType) ? item : undefined;
+  } catch (error) {
+    if (error instanceof Error && UNREADABLE.test(error.message))
+      return undefined;
+    throw error;
+  }
+}
+
+/**
+ * The records of the space that a history names besides its own, such as a
+ * lead's organisation: whoever asks can only link to a record that is listed.
+ */
+async function alsoNamed(
+  ctx: AssistantContext,
+  text: string,
+  nodes: ReadonlyMap<string, string>,
+  own: string,
+): Promise<RecordFacts[]> {
+  const ids = [...nodes].flatMap(([id, type]) =>
+    id !== own && isOpen(ctx, type) && text.includes(id) ? [id] : [],
+  );
+  const items = await Promise.all(ids.map((id) => openItem(ctx, id)));
+  return items.flatMap((item) => (item ? [toFacts(item)] : []));
+}
+
 interface Result {
   isError?: boolean;
   content: { text: string }[];
@@ -130,6 +162,8 @@ async function run(
   let records: RecordFacts[];
   let operations: OperationLike[] = [];
   let nameFor: (address: string) => string | undefined = () => undefined;
+  let named: (text: string) => Promise<RecordFacts[]> = () =>
+    Promise.resolve([]);
 
   if (name === RECORD_HISTORY_TOOL) {
     const nodes = typesById(await nodesOf(ctx));
@@ -140,21 +174,15 @@ async function run(
         text: "That isn't the id of a record you can read here.",
         documents: [],
       };
-    let item: Item | undefined;
-    try {
-      item = await itemOf(ctx, id);
-    } catch (error) {
-      if (error instanceof Error && UNREADABLE.test(error.message))
-        item = undefined;
-      else throw error;
-    }
-    if (!item || !isOpen(ctx, item.documentType))
+    const item = await openItem(ctx, id);
+    if (!item)
       return {
         text: "That isn't the id of a record you can read here.",
         documents: [],
       };
     const one = toFacts(item);
     records = [one];
+    named = (text) => alsoNamed(ctx, text, nodes, one.documentId);
     // Read before the tool runs, since it asks for names one by one.
     operations = await operationsOf(
       ctx,
@@ -186,8 +214,8 @@ async function run(
   const text = isError ? content[0].text : JSON.stringify(structuredContent);
   return {
     text,
-    documents: records.flatMap(({ documentId: id, title }) =>
-      text.includes(id) ? [{ id, title }] : [],
+    documents: [...records, ...(await named(text))].flatMap(
+      ({ documentId: id, title }) => (text.includes(id) ? [{ id, title }] : []),
     ),
   };
 }

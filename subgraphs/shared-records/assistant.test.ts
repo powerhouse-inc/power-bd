@@ -52,7 +52,11 @@ const OPERATIONS = [
   operation(1, "SET_NEXT_STEP", { text: "Send the offer" }, TOM),
 ];
 
-function question(types: string[] | null = ["powerbd/lead"], broken = false) {
+function question(
+  types: string[] | null = ["powerbd/lead"],
+  broken = false,
+  operations: readonly object[] = OPERATIONS,
+) {
   const read: string[] = [];
   const ctx: AssistantContext = {
     driveId: "bd-1",
@@ -95,7 +99,7 @@ function question(types: string[] | null = ["powerbd/lead"], broken = false) {
       }
       read.push(`history of ${String(variables.id)}`);
       return Promise.resolve({
-        document: { document: { operations: { items: OPERATIONS } } },
+        document: { document: { operations: { items: operations } } },
       });
     },
   };
@@ -169,6 +173,30 @@ describe("what Power BD offers", () => {
       "history of lead-1",
       "record:settings",
     ]);
+  });
+
+  it("lists the other records that a history names, if the bot may read them", async () => {
+    const linked = [
+      operation(0, "SET_LEAD_DETAILS", { organisationId: "contact-1" }),
+      operation(1, "ADD_REFERENCE", { documentId: BORROWED.id }),
+      operation(2, "ADD_REFERENCE", { documentId: "lead-gone" }),
+    ];
+    const lead = { id: "lead-1", title: "Marnoble: pilot" };
+    const all = await question(null, false, linked).run("getRecordHistory", {
+      documentId: "lead-1",
+    });
+    expect(all.text).toContain("contact-1");
+    expect(all.documents).toEqual([
+      lead,
+      { id: "contact-1", title: "Marnoble" },
+    ]);
+
+    const { read, run } = question(["powerbd/lead"], false, linked);
+    const { documents } = await run("getRecordHistory", {
+      documentId: "lead-1",
+    });
+    expect(documents).toEqual([lead]);
+    expect(read).not.toContain("record:contact-1");
   });
 
   it.each(["contact-1", "settings", "lead-gone", "bd-1", "elsewhere"])(
