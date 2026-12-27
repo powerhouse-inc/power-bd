@@ -2307,4 +2307,126 @@ describe("answering a link", () => {
       ).status,
     ).toBe(404);
   });
+
+  it("batches peer and report reads through getMany when available, and falls back to get on error", async () => {
+    const w = await world();
+    const batches: (readonly string[])[] = [];
+    const peerAnswer = await answerShared(
+      {
+        get: w.deps.get,
+        getMany: (ids) => {
+          batches.push([...ids]);
+          return Promise.all(ids.map((id) => w.deps.get(id)));
+        },
+      },
+      "drive",
+      SECRET,
+      NOW,
+    );
+    expect(peerAnswer.status).toBe(200);
+    expect(peerAnswer.html).toContain("Larkspur Commons");
+    expect(peerAnswer.html).toContain("Pellow Labs AG");
+    expect(batches).toEqual([["funder", "coord"]]);
+    expect(w.asked).toEqual(["drive", "settings", "opp", "funder", "coord"]);
+
+    // Shared reports batch all leads in one getMany call instead of one get per lead.
+    const reportBatches: (readonly string[])[] = [];
+    const reportSingle: string[] = [];
+    const rw = await world({
+      shares: (h) => [
+        share({
+          secretHash: h,
+          documentId: "drive",
+          documentType: REPORTS_TYPE,
+        }),
+      ],
+      nodes: [
+        { id: "settings", kind: "file", documentType: "powerbd/settings" },
+        { id: "l1", kind: "file", documentType: "powerbd/lead" },
+        { id: "l2", kind: "file", documentType: "powerbd/lead" },
+      ],
+      docs: {
+        l1: {
+          header: {
+            id: "l1",
+            documentType: "powerbd/lead",
+            createdAtUtcIso: NOW,
+            lastModifiedAtUtcIso: NOW,
+          },
+          state: { global: { name: "Alpha", status: "WON" } },
+        },
+        l2: {
+          header: {
+            id: "l2",
+            documentType: "powerbd/lead",
+            createdAtUtcIso: NOW,
+            lastModifiedAtUtcIso: NOW,
+          },
+          state: { global: { name: "Beta", status: "IN_TOUCH" } },
+        },
+      },
+    });
+    const reportAnswer = await answerShared(
+      {
+        get: (id) => {
+          reportSingle.push(id);
+          return rw.deps.get(id);
+        },
+        getMany: (ids) => {
+          reportBatches.push([...ids]);
+          return Promise.all(ids.map((id) => rw.deps.get(id)));
+        },
+      },
+      "drive",
+      SECRET,
+      NOW,
+      "page",
+      "all",
+    );
+    expect(reportAnswer.status).toBe(200);
+    expect(reportBatches).toEqual([["l1", "l2"]]);
+    expect(reportSingle).toEqual(["drive", "settings"]);
+
+    // A report with no leads makes zero getMany calls.
+    const emptyBatches: (readonly string[])[] = [];
+    const ew = await world({
+      shares: (h) => [
+        share({
+          secretHash: h,
+          documentId: "drive",
+          documentType: REPORTS_TYPE,
+        }),
+      ],
+      nodes: [
+        { id: "settings", kind: "file", documentType: "powerbd/settings" },
+      ],
+    });
+    const emptyReport = await answerShared(
+      {
+        get: ew.deps.get,
+        getMany: (ids) => {
+          emptyBatches.push([...ids]);
+          return Promise.resolve([]);
+        },
+      },
+      "drive",
+      SECRET,
+      NOW,
+    );
+    expect(emptyReport.status).toBe(200);
+    expect(emptyBatches).toEqual([]);
+
+    // When getMany throws, falls back to individual reads so readable records still show.
+    const fallback = await answerShared(
+      {
+        get: w.deps.get,
+        getMany: () => Promise.reject(new Error("batch failed")),
+      },
+      "drive",
+      SECRET,
+      NOW,
+    );
+    expect(fallback.status).toBe(200);
+    expect(fallback.html).toContain("Larkspur Commons");
+  });
 });

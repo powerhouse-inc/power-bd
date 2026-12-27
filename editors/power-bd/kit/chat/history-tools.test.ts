@@ -325,6 +325,78 @@ describe("historySource: over a reactor client", () => {
       ).records(),
     ).toHaveLength(MAX_READ);
   });
+
+  it("reads a single record without listing every child of the space", async () => {
+    const calls: unknown[][] = [];
+    const leadDoc = doc(
+      { id: "lead-1" },
+      { global: { name: "Marnoble: pilot" } },
+    );
+    const driveDoc = doc(
+      {
+        id: BD,
+        documentType: "powerhouse/document-drive",
+        name: "Quillfeather BD",
+      },
+      {
+        global: {
+          nodes: [
+            { id: "lead-1", kind: "file" },
+            { id: "missing", kind: "file" },
+          ],
+        },
+      },
+    );
+    const client: HistoryClient = {
+      get: (id) => {
+        calls.push(["get", id]);
+        if (id === BD) return Promise.resolve(driveDoc);
+        if (id === "lead-1") return Promise.resolve(leadDoc);
+        return Promise.reject(new Error("Forbidden"));
+      },
+      getOutgoingRelationships: () => {
+        calls.push(["children"]);
+        return Promise.resolve({ results: [leadDoc] });
+      },
+      getOperations: () => Promise.resolve({ results: [opAt(29)] }),
+    };
+    const source = historySource(client, BD, () => "Mira Lindqvist");
+    const { history } = toolsOf(source);
+
+    const out = dataOf(
+      await history.callback({ documentId: "lead-1", limit: 1 }),
+    );
+    expect(out).toMatchObject({
+      documentId: "lead-1",
+      title: "Marnoble: pilot",
+    });
+    expect(calls).toEqual([
+      ["get", BD],
+      ["get", "lead-1"],
+    ]);
+
+    // A document outside the drive's file list makes zero child or record reads.
+    calls.length = 0;
+    expect(await source.record?.("foreign")).toBeUndefined();
+    expect(calls).toEqual([["get", BD]]);
+
+    // A listed document that fails to load is treated as absent.
+    expect(await source.record?.("missing")).toBeUndefined();
+
+    // Falls back to listing children when the drive state has no nodes array.
+    const { client: plainClient, calls: plainCalls } = fakeClient(
+      [leadDoc],
+      10,
+    );
+    expect(
+      (await historySource(plainClient, BD, () => undefined).record?.("lead-1"))
+        ?.documentId,
+    ).toBe("lead-1");
+    expect(plainCalls).toEqual([
+      ["get", BD],
+      ["children", BD, "child"],
+    ]);
+  });
 });
 
 describe("answers that fit the agent's 12 000-character cut", () => {

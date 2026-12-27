@@ -61,10 +61,18 @@ function question(types: string[] | null = ["powerbd/lead"], broken = false) {
       expect(subgraph).toBeNull();
       if (broken) return Promise.reject(new Error("down"));
       if (query.includes("query Records")) {
-        read.push(String(variables.type));
+        read.push(typeof variables.type === "string" ? variables.type : "all");
+        const items =
+          typeof variables.type === "string"
+            ? ITEMS.filter((i) => i.documentType === variables.type)
+            : ITEMS;
+        return Promise.resolve({ findDocuments: { items } });
+      }
+      if (query.includes("query Record(")) {
+        read.push(`record:${String(variables.id)}`);
         return Promise.resolve({
-          findDocuments: {
-            items: ITEMS.filter((i) => i.documentType === variables.type),
+          document: {
+            document: ITEMS.find((i) => i.id === variables.id) ?? null,
           },
         });
       }
@@ -120,7 +128,7 @@ describe("what Power BD offers", () => {
     expect(assistant.instructions).toContain("Next step overdue");
   });
 
-  it("says what changed among the records that the bot was let into", async () => {
+  it("says what changed among the records that the bot was let into, in one findDocuments query", async () => {
     const { read, run } = question();
     const { text, documents } = await run("getRecentChanges", {
       since: "2026-12-10",
@@ -130,11 +138,18 @@ describe("what Power BD offers", () => {
       records: [{ title: "Marnoble: pilot", addedSince: false }],
     });
     expect(documents).toEqual([{ id: "lead-1", title: "Marnoble: pilot" }]);
-    expect(read).toEqual(["powerbd/lead"]);
+    expect(read).toEqual(["all"]);
+
+    // Even when multiple types are open, findDocuments is called once, not once per type.
+    const multi = question(null);
+    const out = await multi.run("getRecentChanges");
+    expect(JSON.parse(out.text)).toMatchObject({ matching: 2 });
+    expect(multi.read).toEqual(["all"]);
   });
 
-  it("says who changed a record by name, without confidential text", async () => {
-    const { text, documents } = await question().run("getRecordHistory", {
+  it("says who changed a record by name, without confidential text or scanning all records", async () => {
+    const { read, run } = question();
+    const { text, documents } = await run("getRecordHistory", {
       documentId: "lead-1",
     });
     expect(text).toContain('"by":"Tom Reed"');
@@ -142,19 +157,59 @@ describe("what Power BD offers", () => {
     expect(text).toContain("Send the offer");
     expect(text).not.toMatch(/quicksilver|a secret/);
     expect(documents).toEqual([{ id: "lead-1", title: "Marnoble: pilot" }]);
+    expect(read).toEqual([
+      "record:lead-1",
+      "history of lead-1",
+      "record:settings",
+    ]);
   });
 
   it.each(["contact-1", "settings", "lead-gone", "bd-1", "elsewhere"])(
-    "reads no history of %s",
+    "reads no history or records of %s",
     async (documentId) => {
       const { read, run } = question();
       await expect(run("getRecordHistory", { documentId })).resolves.toEqual({
         text: "That isn't the id of a record you can read here.",
         documents: [],
       });
-      expect(read).toEqual(["powerbd/lead"]);
+      expect(read).toEqual([]);
     },
   );
+
+  it("treats a per-document permission denial on getRecordHistory as unreadable", async () => {
+    const ctx: AssistantContext = {
+      driveId: "bd-1",
+      types: ["powerbd/lead"],
+      now: Date.parse("2026-12-26T10:00:00.000Z"),
+      names: () => Promise.resolve(new Map()),
+      ask: (_subgraph, query) => {
+        if (query.includes("query Space"))
+          return Promise.resolve({
+            document: {
+              document: {
+                state: {
+                  global: {
+                    nodes: [
+                      {
+                        id: "lead-1",
+                        documentType: "powerbd/lead",
+                        kind: "file",
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          });
+        return Promise.reject(new Error("Forbidden"));
+      },
+    };
+    const tool = assistant.tools.find((t) => t.name === "getRecordHistory")!;
+    await expect(tool.run({ documentId: "lead-1" }, ctx)).resolves.toEqual({
+      text: "That isn't the id of a record you can read here.",
+      documents: [],
+    });
+  });
 
   it("never lets the settings in, even where all is open", async () => {
     const { text } = await question(null).run("getRecentChanges");

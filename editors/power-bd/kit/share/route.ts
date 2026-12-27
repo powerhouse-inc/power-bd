@@ -21,9 +21,12 @@ export type ServedDocument = {
   state: { global?: unknown };
 };
 
-/** What the public route may do: read a document by id, with the server's own access. */
+/** What the public route may do: read a document by id (or several in one batch), with the server's own access. */
 export type SharedDeps = {
   get: (id: string) => Promise<ServedDocument | null | undefined>;
+  getMany?: (
+    ids: readonly string[],
+  ) => Promise<readonly (ServedDocument | null | undefined)[]>;
 };
 
 /** What a link may be asked for: the page, the record as Markdown, or the Markdown with the lines an AI needs first. */
@@ -60,6 +63,24 @@ async function read(
   } catch {
     return undefined;
   }
+}
+
+async function readMany(
+  deps: SharedDeps,
+  ids: readonly string[],
+): Promise<ServedDocument[]> {
+  if (ids.length === 0) return [];
+  if (deps.getMany) {
+    try {
+      return (await deps.getMany(ids)).filter(
+        (d): d is ServedDocument => d != null,
+      );
+    } catch {
+      // Fall back to reading one by one so one missing or unreadable document does not hide the rest.
+    }
+  }
+  const docs = await Promise.all(ids.map((id) => read(deps, id)));
+  return docs.filter((d): d is ServedDocument => d !== undefined);
 }
 
 /**
@@ -124,12 +145,14 @@ export async function answerShared(
   // The reports are worked out from the leads of the drive the link names, and of no other.
   if (share.documentType === REPORTS_TYPE) {
     if (share.documentId !== driveId) return GONE();
-    const leads = [];
-    for (const node of files.values()) {
-      if (node.documentType !== "powerbd/lead") continue;
-      const lead = await read(deps, node.id);
-      if (lead?.header.documentType === "powerbd/lead") leads.push(lead);
-    }
+    const leadIds = [...files.values()]
+      .filter((n) => n.documentType === "powerbd/lead")
+      .map((n) => n.id);
+    const leads = (await readMany(deps, leadIds)).filter(
+      (lead) =>
+        files.has(lead.header.id) &&
+        lead.header.documentType === "powerbd/lead",
+    );
     const changed = leads
       .map((l) => l.header.lastModifiedAtUtcIso ?? "")
       .sort();
@@ -167,14 +190,13 @@ export async function answerShared(
       record.state.global,
       records,
     ).filter((id) => files.has(id) && !records.has(id));
-    for (const id of wanted) {
-      const peer = await read(deps, id);
-      if (peer)
-        records.set(id, {
+    if (wanted.length === 0) break;
+    for (const peer of await readMany(deps, wanted))
+      if (files.has(peer.header.id))
+        records.set(peer.header.id, {
           documentType: peer.header.documentType,
           state: peer.state.global,
         });
-    }
   }
   const page = sharedRecord(share.documentType, record.state.global, {
     records,

@@ -166,6 +166,7 @@ function space({ types = null as string[] | null, shared = "" } = {}) {
   });
 
   const sent: string[] = [];
+  const asked: string[] = [];
   /** What goes wrong on the way. */
   const trouble = {
     refuses: null as string | null,
@@ -182,27 +183,39 @@ function space({ types = null as string[] | null, shared = "" } = {}) {
       return Promise.reject(new Error("down"));
     const { driveId, type, id, since } = variables as {
       driveId: string;
-      type: string;
+      type?: string;
       id: string;
       since: number;
     };
+    const name = /query (\w+)/.exec(query)?.[1] ?? "Unknown";
+    asked.push(name);
+    const toItem = (
+      key: string,
+      one: { type: string; name: string; doc: Doc; stored: Stored[] },
+    ) => ({
+      id: key,
+      documentType: one.type,
+      name: one.name,
+      createdAtUtcIso: DAY,
+      lastModifiedAtUtcIso: DAY,
+      revisionsList: [{ scope: "global", revision: one.stored.length }],
+      state: structuredClone(one.doc.state),
+    });
     if (query.includes("query Records")) {
       expect(driveId).toBe("bd-1");
-      const items = [...documents].filter(([, one]) => one.type === type);
+      const items = type
+        ? [...documents].filter(([, one]) => one.type === type)
+        : [...documents];
       return Promise.resolve({
         findDocuments: {
-          items: items.map(([key, { name, doc, stored }]) => ({
-            ...{
-              id: key,
-              documentType: type,
-              name,
-              createdAtUtcIso: DAY,
-              lastModifiedAtUtcIso: DAY,
-            },
-            revisionsList: [{ scope: "global", revision: stored.length }],
-            state: structuredClone(doc.state),
-          })),
+          items: items.map(([key, one]) => toItem(key, one)),
         },
+      });
+    }
+    if (query.includes("query Record(")) {
+      const one = documents.get(id);
+      return Promise.resolve({
+        document: { document: one ? toItem(id, one) : null },
       });
     }
     if (query.includes("query Space"))
@@ -305,7 +318,7 @@ function space({ types = null as string[] | null, shared = "" } = {}) {
       ...more,
     });
   const global = (id: string) => documents.get(id)?.doc.state.global as Global;
-  return { plan, run, global, sent, trouble, documents, files, change };
+  return { plan, run, global, sent, asked, trouble, documents, files, change };
 }
 const said = ({ lines }: Plan) =>
   lines.map(
@@ -989,5 +1002,28 @@ describe("telling what really came of it", () => {
     expect(text).toContain(
       "Only a part was done. The decision “Discount?” was added. The rest wasn't: Power BD's server didn't accept it.",
     );
+  });
+
+  it("loads all records once per space read, reads only the changed record afterwards, and reads the space once after an add", async () => {
+    const made = space();
+    const planned = await made.plan("update_record", {
+      record: "lead",
+      status: "MET",
+    });
+    // Before: 6 findDocuments calls (one per type in the space). After: 1.
+    expect(made.asked.filter((q) => q === "Records")).toHaveLength(1);
+
+    made.asked.length = 0;
+    await made.run("update_record", planned);
+    // carryOut reads space once; whatChanged reads only the 1 updated record, not the whole space again.
+    expect(made.asked.filter((q) => q === "Records")).toHaveLength(1);
+    expect(made.asked.filter((q) => q === "Record")).toHaveLength(1);
+
+    // Adding a record reads Space once to verify creation and reuses those nodes to file it in its folder.
+    const added = await made.plan("add_decision", { question: "Ship now?" });
+    made.asked.length = 0;
+    await made.run("add_decision", added);
+    // 1 Space in carryOut's spaceOf + 1 Space in add's verification (reused for folder lookup).
+    expect(made.asked.filter((q) => q === "Space")).toHaveLength(2);
   });
 });

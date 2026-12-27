@@ -40,6 +40,11 @@ export interface BdHistorySource {
   space: (signal?: AbortSignal) => Promise<RecordFacts>;
   /** Every record the space holds. */
   records: (signal?: AbortSignal) => Promise<RecordFacts[]>;
+  /** One record of this space, or undefined when it is not in the space. */
+  record?: (
+    documentId: string,
+    signal?: AbortSignal,
+  ) => Promise<RecordFacts | undefined>;
   /** A document's global operations from `sinceRevision` on. */
   operations: (
     documentId: string,
@@ -159,9 +164,11 @@ export function bdHistoryTools(
           const target =
             documentId === bdDriveId
               ? await source.space(signal)
-              : (await source.records(signal)).find(
-                  (r) => r.documentId === documentId,
-                );
+              : source.record
+                ? await source.record(documentId, signal)
+                : (await source.records(signal)).find(
+                    (r) => r.documentId === documentId,
+                  );
           if (!target)
             return refused(
               `${documentId} is not a record in this BD space. List its records with getDocuments; for a vault document use document_history.`,
@@ -270,21 +277,43 @@ export function historySource(
   bdDriveId: string,
   nameFor: (address: string) => string | undefined,
 ): BdHistorySource {
+  const records = async (signal?: AbortSignal) =>
+    (
+      await collect(
+        client.getOutgoingRelationships(
+          bdDriveId,
+          "child",
+          undefined,
+          undefined,
+          signal,
+        ),
+      )
+    ).map(factsOf);
   return {
     space: async (signal) =>
       factsOf(await client.get(bdDriveId, undefined, signal)),
-    records: async (signal) =>
-      (
-        await collect(
-          client.getOutgoingRelationships(
-            bdDriveId,
-            "child",
-            undefined,
-            undefined,
-            signal,
-          ),
-        )
-      ).map(factsOf),
+    records,
+    record: async (documentId, signal) => {
+      const space = await client.get(bdDriveId, undefined, signal);
+      const nodes = (
+        space.state as { global?: { nodes?: unknown } } | undefined
+      )?.global?.nodes;
+      if (!Array.isArray(nodes))
+        return (await records(signal)).find((r) => r.documentId === documentId);
+      const listed = nodes.some(
+        (n) =>
+          typeof n === "object" &&
+          n !== null &&
+          (n as { kind?: unknown; id?: unknown }).kind === "file" &&
+          (n as { id?: unknown }).id === documentId,
+      );
+      if (!listed) return undefined;
+      try {
+        return factsOf(await client.get(documentId, undefined, signal));
+      } catch {
+        return undefined;
+      }
+    },
     operations: (documentId, sinceRevision, signal) =>
       collect(
         client.getOperations(

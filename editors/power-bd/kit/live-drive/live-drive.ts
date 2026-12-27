@@ -202,7 +202,8 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
       return takeTree(tree, false).catch((e: unknown) =>
         publish({ error: say(e) }),
       );
-    if (event.parentId === driveId) return refresh();
+    if (event.parentId === driveId)
+      return syncTree().catch((e: unknown) => publish({ error: say(e) }));
     return Promise.resolve();
   }
 

@@ -31,13 +31,15 @@ import {
 import { redactToolResult } from "../../editors/power-bd/kit/chat/redact.js";
 import { CHANGES } from "./assistant-changes.js";
 import {
+  allItemsOf,
   isOpen,
-  itemsOf,
+  itemOf,
   nodesOf,
   operationsOf,
   SETTINGS,
   typesById,
   type AssistantContext,
+  type Item,
 } from "./assistant-records.js";
 
 export interface StoredRecord {
@@ -52,37 +54,43 @@ const PACKAGE = "@powerhousedao/power-bd";
 /** As many changes as the history tool ever shows. */
 const MOST_CHANGES = 30;
 
+const toFacts = ({
+  id,
+  documentType,
+  name,
+  state,
+  ...item
+}: Item): RecordFacts =>
+  factsOf({
+    header: {
+      id,
+      documentType,
+      name: name ?? "",
+      createdAtUtcIso: item.createdAtUtcIso,
+      lastModifiedAtUtcIso: item.lastModifiedAtUtcIso,
+      revision: Object.fromEntries(
+        item.revisionsList.map(({ scope, revision }) => [scope, revision]),
+      ),
+    },
+    state,
+  });
+
 /** Every record the bot may read. The settings are never one of them. */
 async function recordsOf(ctx: AssistantContext): Promise<RecordFacts[]> {
-  const nodes = typesById(await nodesOf(ctx));
-  const types = new Set(
-    [...nodes.values()].filter((type) => isOpen(ctx, type)),
-  );
-  const items = await Promise.all([...types].map((type) => itemsOf(ctx, type)));
-  return items
-    .flat()
-    .filter(({ id }) => nodes.has(id))
-    .map(({ id, documentType, name, state, ...item }) =>
-      factsOf({
-        header: {
-          id,
-          documentType,
-          name: name ?? "",
-          createdAtUtcIso: item.createdAtUtcIso,
-          lastModifiedAtUtcIso: item.lastModifiedAtUtcIso,
-          revision: Object.fromEntries(
-            item.revisionsList.map(({ scope, revision }) => [scope, revision]),
-          ),
-        },
-        state,
-      }),
-    );
+  const [rawNodes, all] = await Promise.all([nodesOf(ctx), allItemsOf(ctx)]);
+  const nodes = typesById(rawNodes);
+  return all
+    .filter(
+      ({ id, documentType }) => nodes.has(id) && isOpen(ctx, documentType),
+    )
+    .map(toFacts);
 }
 
 /** The team's names from the settings, of which a bot learns nothing else, then the asking app's. */
 async function namesFor(
   ctx: AssistantContext,
   operations: readonly OperationLike[],
+  settingsId: string | undefined,
 ) {
   const signers = operations.flatMap(
     ({ action }) => action.context?.signer?.user?.address ?? [],
@@ -90,20 +98,22 @@ async function namesFor(
   if (signers.length === 0) return () => undefined;
   const [known, settings] = await Promise.all([
     ctx.names([...new Set(signers)]),
-    itemsOf(ctx, SETTINGS),
+    settingsId
+      ? itemOf(ctx, settingsId).catch(() => undefined)
+      : Promise.resolve(undefined),
   ]);
   const names = new Map(known);
-  for (const { state } of settings) {
-    const team = (
-      state as {
-        global?: { teamMembers?: { address: string; name: string }[] };
-      }
-    ).global?.teamMembers;
-    for (const { address, name } of team ?? [])
-      if (name.trim()) names.set(address.toLowerCase(), name.trim());
-  }
+  const team = (
+    settings?.state as
+      | { global?: { teamMembers?: { address: string; name: string }[] } }
+      | undefined
+  )?.global?.teamMembers;
+  for (const { address, name } of team ?? [])
+    if (name.trim()) names.set(address.toLowerCase(), name.trim());
   return (address: string) => names.get(address.toLowerCase());
 }
+
+const UNREADABLE = /forbidden|not found|unauthenticated/i;
 
 interface Result {
   isError?: boolean;
@@ -117,23 +127,47 @@ async function run(
   args: Record<string, unknown>,
   ctx: AssistantContext,
 ) {
-  const records = await recordsOf(ctx);
-  const one = records.find(({ documentId }) => documentId === args.documentId);
-  if (name === RECORD_HISTORY_TOOL && !one)
-    return {
-      text: "That isn't the id of a record you can read here.",
-      documents: [],
-    };
-  // Read before the tool runs, since it asks for names one by one.
-  const operations = one
-    ? await operationsOf(
-        ctx,
-        one.documentId,
-        Math.max(0, one.revision - MOST_CHANGES),
-        MOST_CHANGES,
-      )
-    : [];
-  const nameFor = await namesFor(ctx, operations);
+  let records: RecordFacts[];
+  let operations: OperationLike[] = [];
+  let nameFor: (address: string) => string | undefined = () => undefined;
+
+  if (name === RECORD_HISTORY_TOOL) {
+    const nodes = typesById(await nodesOf(ctx));
+    const id = typeof args.documentId === "string" ? args.documentId : "";
+    const type = nodes.get(id);
+    if (!type || !isOpen(ctx, type))
+      return {
+        text: "That isn't the id of a record you can read here.",
+        documents: [],
+      };
+    let item: Item | undefined;
+    try {
+      item = await itemOf(ctx, id);
+    } catch (error) {
+      if (error instanceof Error && UNREADABLE.test(error.message))
+        item = undefined;
+      else throw error;
+    }
+    if (!item || !isOpen(ctx, item.documentType))
+      return {
+        text: "That isn't the id of a record you can read here.",
+        documents: [],
+      };
+    const one = toFacts(item);
+    records = [one];
+    // Read before the tool runs, since it asks for names one by one.
+    operations = await operationsOf(
+      ctx,
+      one.documentId,
+      Math.max(0, one.revision - MOST_CHANGES),
+      MOST_CHANGES,
+    );
+    const settingsId = [...nodes].find(([, t]) => t === SETTINGS)?.[0];
+    nameFor = await namesFor(ctx, operations, settingsId);
+  } else {
+    records = await recordsOf(ctx);
+  }
+
   const tools = bdHistoryTools(
     {
       space: never,

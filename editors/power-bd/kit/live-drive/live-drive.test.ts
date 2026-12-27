@@ -187,22 +187,49 @@ describe("a drive's live copy", () => {
     ]);
   });
 
-  it("re-reads the tree on a structural change that did not carry it", async () => {
-    const { source } = server([file("a")], { a: 1 });
+  it("re-reads the tree on a structural change that did not carry it, fetching only new records", async () => {
+    const { state, source } = server([file("a"), file("b")], {
+      a: 1,
+      b: 1,
+      c: 1,
+    });
     const live = createLiveDrive("drive", source);
     await live.refresh();
+    (source.getMany as ReturnType<typeof vi.fn>).mockClear();
+    state.drive = doc("drive", 2, { nodes: [file("a"), file("b"), file("c")] });
     await live.change({
       type: "CHILD_ADDED",
       documents: [],
       parentId: "drive",
     });
     expect(source.getDrive).toHaveBeenCalledTimes(2);
+    expect(source.getMany).toHaveBeenCalledWith(["c"]);
+    expect(live.getSnapshot().documents?.map((d) => d.header.id)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
     await live.change({
       type: "CHILD_ADDED",
       documents: [],
       parentId: "another-drive",
     });
     expect(source.getDrive).toHaveBeenCalledTimes(2);
+  });
+
+  it("notes a failure when syncing the tree for a structural change fails", async () => {
+    const { source } = server([file("a")], { a: 1 });
+    const live = createLiveDrive("drive", source);
+    await live.refresh();
+    (source.getDrive as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    await live.change({
+      type: "CHILD_ADDED",
+      documents: [],
+      parentId: "drive",
+    });
+    expect(live.getSnapshot().error).toBe("offline");
   });
 
   it("notes a failure to read the records a new tree lists", async () => {

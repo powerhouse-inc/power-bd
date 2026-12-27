@@ -39,20 +39,29 @@ export interface Item {
   state: unknown;
 }
 
-const ITEMS = `query Records($driveId: String!, $type: String!) {
-  findDocuments(search: { parentId: $driveId, type: $type }, paging: { limit: ${MOST_RECORDS} }) {
+const ALL_ITEMS = `query Records($driveId: String!) {
+  findDocuments(search: { parentId: $driveId }, paging: { limit: ${MOST_RECORDS} }) {
     items { id documentType name createdAtUtcIso lastModifiedAtUtcIso revisionsList { scope revision } state }
   }
 }`;
-export const itemsOf = async (
-  ctx: AssistantContext,
-  type: string,
-): Promise<Item[]> => {
-  const { findDocuments } = await ctx.ask(null, ITEMS, {
+export const allItemsOf = async (ctx: AssistantContext): Promise<Item[]> => {
+  const { findDocuments } = await ctx.ask(null, ALL_ITEMS, {
     driveId: ctx.driveId,
-    type,
   });
   return (findDocuments as { items: Item[] }).items;
+};
+
+const ONE_ITEM = `query Record($id: String!) {
+  document(idOrSlug: $id) {
+    document { id documentType name createdAtUtcIso lastModifiedAtUtcIso revisionsList { scope revision } state }
+  }
+}`;
+export const itemOf = async (
+  ctx: AssistantContext,
+  id: string,
+): Promise<Item | undefined> => {
+  const { document } = await ctx.ask(null, ONE_ITEM, { id });
+  return (document as { document?: Item | null } | null)?.document ?? undefined;
 };
 
 export interface Node {
@@ -148,26 +157,17 @@ export interface Space {
   personName: (address: string) => string;
 }
 
-/** The types a space holds, so that what is asked for also covers a kind it has none of yet. */
-const typesIn = (nodes: readonly Node[]) =>
-  new Set(
-    [...typesById(nodes).values()].filter((type) =>
-      type.startsWith("powerbd/"),
-    ),
-  );
-
 const ADDRESS = /^0x[0-9a-f]{40}$/i;
 const same = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export async function spaceOf(ctx: AssistantContext): Promise<Space> {
-  const nodes = await nodesOf(ctx);
+  const [nodes, all] = await Promise.all([nodesOf(ctx), allItemsOf(ctx)]);
   const types = typesById(nodes);
-  const items = (
-    await Promise.all([...typesIn(nodes)].map((type) => itemsOf(ctx, type)))
-  )
-    .flat()
-    .filter(({ id }) => types.has(id));
+  const items = all.filter(
+    ({ id, documentType }) =>
+      types.has(id) && documentType.startsWith("powerbd/"),
+  );
   const settings = settingsOf(
     items.filter(({ documentType }) => documentType === SETTINGS),
   );

@@ -25,8 +25,10 @@ export class SharedRecordsSubgraph extends Subgraph {
   override onSetup(): Promise<void> {
     offerAssistant();
     try {
-      this.#route = registerSharedRoute(this.http, (id) =>
-        this.readClient.get(id),
+      this.#route = registerSharedRoute(
+        this.http,
+        (id) => this.readClient.get(id),
+        (ids) => this.readClient.getMany([...ids]),
       );
     } catch (error) {
       // A server without package routes still serves the rest; sharing then has no page.

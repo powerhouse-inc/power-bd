@@ -32,6 +32,7 @@ import {
   type States,
 } from "./assistant-facts.js";
 import {
+  itemOf,
   nodesOf,
   operationsOf,
   SETTINGS,
@@ -39,6 +40,7 @@ import {
   typesById,
   type AssistantContext,
   type Item,
+  type Node,
   type Space,
 } from "./assistant-records.js";
 
@@ -417,13 +419,16 @@ async function add(
   const document = await emptyDocument(ctx, step, at);
   const { id } = document.header;
   known(id);
-  const isThere = async () =>
-    typesById(await nodesOf(ctx)).has(id) ? null : NOT_TAKEN;
+  let nodesAfterCreate: Node[] = [];
+  const isThere = async () => {
+    nodesAfterCreate = await nodesOf(ctx);
+    return typesById(nodesAfterCreate).has(id) ? null : NOT_TAKEN;
+  };
   await made(
     ctx.change(null, CREATE, { document, driveId: ctx.driveId }),
     isThere,
   );
-  const folder = topFolderId(await nodesOf(ctx), FOLDERS[step.type]);
+  const folder = topFolderId(nodesAfterCreate, FOLDERS[step.type]);
   if (folder) {
     const move = {
       type: "MOVE_NODE",
@@ -554,7 +559,9 @@ async function whatChanged(
   item: Item,
   title: string,
 ) {
-  const now = (await spaceOf(ctx)).record(item.id);
+  const now = await itemOf(ctx, item.id);
+  if (!now)
+    throw new Error("That isn't a record of Power BD that this bot can read.");
   const lines = difference(
     type,
     globalOf(type, item),
