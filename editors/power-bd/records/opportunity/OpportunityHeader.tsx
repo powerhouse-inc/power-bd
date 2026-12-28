@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { VOCABULARY } from "../../../../design-system/vocabulary.js";
 import { fmtDayIn } from "../../components/shared/relationship/common.js";
 import { Icon } from "../../components/Icon.js";
+import { StagePath } from "../../components/shared/StagePath.js";
 import type { statusPath } from "../../kit/funding/index.js";
 
 /** The page title with its status tag, and the status path beneath. */
@@ -45,7 +46,7 @@ export function OpportunityHeader({
         {actions}
       </div>
 
-      <ol className="pb-path pb-mt-6 pb-mb-8">
+      <StagePath at={path.steps.find((p) => p.state === "current")?.key ?? ""}>
         {path.steps.map((p) => (
           <li
             key={p.key}
@@ -72,7 +73,7 @@ export function OpportunityHeader({
             {p.blocked ? <span className="pb-path__note">Blocked</span> : null}
           </li>
         ))}
-      </ol>
+      </StagePath>
     </>
   );
 }

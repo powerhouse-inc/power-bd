@@ -112,10 +112,11 @@
   --pb-bg-pressed: rgba(50, 55, 59, 0.09);
   --pb-bg-selected: rgba(50, 157, 255, 0.14);
 
-  /* Text: Powerhouse foreground #343839; muted #6C7275 meets AA on white */
+  /* Text: Powerhouse foreground #343839; secondary and
+     tertiary are its muted #6C7275, darkened to meet AA on every surface */
   --pb-text: #343839;
-  --pb-text-secondary: #6c7275;
-  --pb-text-tertiary: #9ea0a1;
+  --pb-text-secondary: #5a6063;
+  --pb-text-tertiary: #686e71;
   --pb-text-disabled: #c4c6c7;
   --pb-text-on-accent: #ffffff;
   --pb-icon: #8a8f92;
@@ -220,7 +221,7 @@
 
   --pb-text: #f3f5f7;
   --pb-text-secondary: #9ea0a1;
-  --pb-text-tertiary: #6c7275;
+  --pb-text-tertiary: #8a8f93;
   --pb-text-disabled: #4a4f54;
   --pb-text-on-accent: #ffffff;
   --pb-icon: #858a8e;

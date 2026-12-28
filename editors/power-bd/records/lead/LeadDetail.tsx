@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 import { VOCABULARY } from "../../../../design-system/vocabulary.js";
 import { Icon } from "../../components/Icon.js";
+import { StagePath } from "../../components/shared/StagePath.js";
 import { OwnerPicker } from "../../components/shared/OwnerPicker.js";
 import { useRenameRecord } from "../../components/shared/useRenameRecord.js";
 import { useTeam } from "../../components/shared/useTeam.js";
@@ -153,7 +154,7 @@ export function LeadDetail({
         />
       ) : null}
 
-      <ol className="pb-path pb-mt-6 pb-mb-8">
+      <StagePath at={path.find((p) => p.state === "current")?.value ?? s.status}>
         {path.map((p) => (
           <li
             key={p.value}
@@ -168,7 +169,7 @@ export function LeadDetail({
             ) : null}
           </li>
         ))}
-      </ol>
+      </StagePath>
       {!closed ? (
         <div className="pb-row pb-mb-14">
           {!parked ? (

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ProposalState } from "document-models/proposal";
 import { Icon } from "../../components/Icon.js";
+import { StagePath } from "../../components/shared/StagePath.js";
 import { ErrorLine } from "../../components/shared/ErrorLine.js";
 import {
   PROPOSAL_STATUS,
@@ -81,7 +82,7 @@ export function ProposalHead({
         ) : null}
       </div>
       <ErrorLine message={error} />
-      <ol className="pb-path pb-mt-6 pb-mb-8">
+      <StagePath at={s.status}>
         {proposalPath(s.status).map((p) => (
           <li
             key={p.value}
@@ -93,7 +94,7 @@ export function ProposalHead({
             {p.label}
           </li>
         ))}
-      </ol>
+      </StagePath>
     </>
   );
 }

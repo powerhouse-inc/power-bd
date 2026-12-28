@@ -1320,10 +1320,10 @@ select.pb-select--inline { width: auto; flex: 0 1 auto; min-width: 0; max-width:
 .pb-strip__day.has-due { background: var(--pb-bg-hover); }
 .pb-strip__wd { color: var(--pb-text-tertiary); font-size: 10px; font-weight: var(--pb-fw-medium); text-transform: uppercase; letter-spacing: 0.02em; }
 /* Every date sits in the same round box, so today's filled circle keeps the marks in line. */
-.pb-strip__num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--pb-r-full); color: var(--pb-text-tertiary); font-size: var(--pb-fs-sm); font-weight: var(--pb-fw-medium); line-height: 1; font-variant-numeric: tabular-nums; }
+.pb-strip__num { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--pb-r-full); color: var(--pb-text-secondary); font-size: var(--pb-fs-sm); font-weight: var(--pb-fw-medium); line-height: 1; font-variant-numeric: tabular-nums; }
 .pb-strip__day.has-due .pb-strip__num { color: var(--pb-text); font-weight: var(--pb-fw-semibold); }
 .pb-strip__day.is-weekend:not(.has-due) .pb-strip__wd,
-.pb-strip__day.is-weekend:not(.has-due) .pb-strip__num { color: var(--pb-text-disabled); }
+.pb-strip__day.is-weekend:not(.has-due) .pb-strip__num { color: var(--pb-text-tertiary); }
 /* Today: the date in a filled circle, the one solid spot in the strip, a weekend or not. */
 .pb-strip .pb-strip__day.is-today .pb-strip__wd { color: var(--pb-text); }
 .pb-strip .pb-strip__day.is-today .pb-strip__num { background: var(--pb-primary); color: var(--pb-on-primary); font-weight: var(--pb-fw-semibold); }
@@ -2242,7 +2242,7 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-cal__head { display: flex; align-items: center; gap: var(--pb-s-1); min-height: 24px; }
 .pb-cal__num { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 var(--pb-s-1); border-radius: var(--pb-r-full); color: var(--pb-text-secondary); font-size: var(--pb-fs-sm); font-weight: var(--pb-fw-medium); line-height: 1; font-variant-numeric: tabular-nums; }
 .pb-cal__day.is-outside .pb-cal__num,
-.pb-cal__day.is-past .pb-cal__num { color: var(--pb-text-disabled); }
+.pb-cal__day.is-past .pb-cal__num { color: var(--pb-text-tertiary); }
 .pb-cal__day.is-today .pb-cal__num { background: var(--pb-primary); color: var(--pb-on-primary); font-weight: var(--pb-fw-semibold); }
 /* Add something on a day: quiet until the day is pointed at or focused. */
 .pb-cal__add { margin-left: auto; opacity: 0; transition: opacity var(--pb-dur) var(--pb-ease); }
@@ -2366,7 +2366,7 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-import__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-s-2); }
 .pb-import__example { max-width: 280px; overflow: hidden; color: var(--pb-text-secondary); font-size: var(--pb-fs-xs); text-overflow: ellipsis; white-space: nowrap; }
 .pb-import__problems { display: grid; gap: var(--pb-s-0-5); margin: 0; padding: 0; list-style: none; color: var(--pb-orange-text); font-size: var(--pb-fs-xs); }
-.pb-import__row.is-blocked > td { color: var(--pb-text-disabled); }
+.pb-import__row.is-blocked > td { color: var(--pb-text-tertiary); }
 .pb-import__result { display: flex; align-items: flex-start; gap: var(--pb-s-1-5); font-size: var(--pb-fs-sm); }
 .pb-import__result > .pb-icon { flex: none; margin-top: 2px; }
 .pb-import__result--created > .pb-icon { color: var(--pb-green-text); }
