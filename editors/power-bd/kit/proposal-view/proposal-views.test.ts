@@ -62,11 +62,34 @@ describe("findingTarget", () => {
   it.each([
     ["title", "details"],
     ["validUntil", "details"],
+    ["recipient", "details"],
+    ["contractingEntity", "details"],
+    ["currency", "details"],
+    ["packages", "packages"],
+    ["options", "options"],
     ["paymentSteps", "options"],
-    ["clauses", "content"],
-    ["annexes", "content"],
   ])("sends the %s of the proposal to the %s tab", (field, tab) => {
     expect(findingTarget({ field })).toEqual({ tab, key: `field:${field}` });
+  });
+  it.each(["sections", "clauses", "annexes"])(
+    "sends missing %s to where one is added",
+    (field) => {
+      expect(findingTarget({ field })).toEqual({
+        tab: "content",
+        key: `add:${field}`,
+      });
+    },
+  );
+  it("sends a priced package in no option to the options, not to the package", () => {
+    const [row] = findingRows([
+      {
+        concerns: { list: "packages", id: "p1" },
+        fixAt: { field: "options" },
+        sentence: "Package has a price but is in no option.",
+      },
+    ]);
+    expect(row.where).toBe("Options and payment");
+    expect(row.target).toEqual({ tab: "options", key: "field:options" });
   });
   it("gives no target for something it does not know", () => {
     expect(findingTarget({ list: "elsewhere", id: "x" })).toBeNull();

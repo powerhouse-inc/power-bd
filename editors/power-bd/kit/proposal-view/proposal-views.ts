@@ -43,11 +43,20 @@ const LIST_TAB: Partial<Record<string, ProposalTab>> = {
 };
 const FIELD_TAB: Partial<Record<string, ProposalTab>> = {
   title: "details",
+  recipient: "details",
+  contractingEntity: "details",
+  currency: "details",
   validUntil: "details",
+  packages: "packages",
+  options: "options",
   paymentSteps: "options",
+  sections: "content",
   clauses: "content",
   annexes: "content",
 };
+
+/** Lists that lack an item when a finding names them: it is fixed where one is added. */
+const ADDED_TO = ["sections", "clauses", "annexes"];
 
 /** Where a finding is fixed: the tab, the key of the item or field on it, and the item's field when known. */
 export type FindingTarget = { tab: ProposalTab; key: string; field?: string };
@@ -63,7 +72,8 @@ export function findingTarget(concerns: Concern): FindingTarget | null {
     };
   }
   const tab = FIELD_TAB[concerns.field];
-  return tab ? { tab, key: `field:${concerns.field}` } : null;
+  const at = ADDED_TO.includes(concerns.field) ? "add" : "field";
+  return tab ? { tab, key: `${at}:${concerns.field}` } : null;
 }
 
 export type FindingRow = {
@@ -75,10 +85,10 @@ export type FindingRow = {
 
 /** The findings as the page lists them: what is wrong and where to fix it. */
 export function findingRows(
-  findings: readonly Pick<CheckFinding, "concerns" | "sentence">[],
+  findings: readonly Pick<CheckFinding, "concerns" | "sentence" | "fixAt">[],
 ): FindingRow[] {
   return findings.map((f) => {
-    const target = findingTarget(f.concerns);
+    const target = findingTarget(f.fixAt ?? f.concerns);
     return {
       sentence: f.sentence,
       target,
@@ -90,7 +100,10 @@ export function findingRows(
 }
 
 /** The line above the findings: how many, and what they hold up. */
-export function findingsHeadline(count: number, status: ProposalStatus): string {
+export function findingsHeadline(
+  count: number,
+  status: ProposalStatus,
+): string {
   const things = `${count} ${count === 1 ? "thing" : "things"} to fix`;
   return status === "DRAFT" ? `${things} before you can approve` : things;
 }

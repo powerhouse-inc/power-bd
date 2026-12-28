@@ -22,6 +22,14 @@ import {
 
 const TODAY = "2026-11-17";
 
+const SECTIONS = (["DELIVERABLES", "PRICING"] as const).map((kind) => ({
+  id: kind,
+  kind,
+  title: null,
+  body: null,
+  positioningId: null,
+}));
+
 /** A draft with one priced package in one option and payment steps at 100 %: nothing to fix. */
 const clean = (over: Parameters<typeof emptyProposal>[0] = {}) =>
   emptyProposal({
@@ -31,6 +39,10 @@ const clean = (over: Parameters<typeof emptyProposal>[0] = {}) =>
     deliverables: [fixed("d1", "p1", 8000)],
     options: [option("o1", ["p1"])],
     paymentSteps: [step("s1", "ON_SIGNATURE", 100)],
+    recipient: { contactId: "c1", personId: null },
+    contractingEntity: { id: "n1", title: "Our company" },
+    validUntil: "2027-12-31",
+    sections: SECTIONS,
     ...over,
   });
 
@@ -77,9 +89,9 @@ describe("what a proposal waits on", () => {
     expect(w({ status: "APPROVED" })).toEqual({ kind: "sending" });
   });
   it("is the client's answer once sent, until the valid-until day", () => {
-    expect(w({ status: "SENT", validUntil: "2026-12-04T00:00:00.000Z" })).toEqual(
-      { kind: "answer", until: "2026-12-04", overdue: false },
-    );
+    expect(
+      w({ status: "SENT", validUntil: "2026-12-04T00:00:00.000Z" }),
+    ).toEqual({ kind: "answer", until: "2026-12-04", overdue: false });
     expect(w({ status: "SENT", validUntil: TODAY })).toEqual({
       kind: "answer",
       until: TODAY,
@@ -215,6 +227,7 @@ describe("the rows of the Proposals place", () => {
   it("runs the check against the lead's confidential items, the playbook and the decisions", () => {
     const state = clean({
       sections: [
+        ...SECTIONS,
         {
           id: "s1",
           kind: "CUSTOM",
@@ -324,7 +337,11 @@ describe("the sidebar count", () => {
 
 describe("the lead's next action while it is at proposal", () => {
   const row = (id: string, wait: ProposalRow["wait"]): ProposalRow =>
-    ({ id, wait, status: wait.kind === "nothing" ? "DECLINED" : "DRAFT" }) as ProposalRow;
+    ({
+      id,
+      wait,
+      status: wait.kind === "nothing" ? "DECLINED" : "DRAFT",
+    }) as ProposalRow;
   const next = (
     list: ProposalRow[],
     over: { status?: string; kind?: string | null } = {},
@@ -418,7 +435,8 @@ describe("the proposal badge of a lead", () => {
 
   it("shows no value for a draft without a price or a currency", () => {
     expect(
-      proposalBadges([proposalRec("P", { status: "DRAFT", options: [] })]).L?.draftValue,
+      proposalBadges([proposalRec("P", { status: "DRAFT", options: [] })]).L
+        ?.draftValue,
     ).toBeNull();
     expect(
       proposalBadges([proposalRec("P", { status: "APPROVED", currency: null })])

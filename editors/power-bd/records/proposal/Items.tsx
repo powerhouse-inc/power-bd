@@ -254,7 +254,7 @@ export function Items<R extends Row>({
         ))}
       </div>
       {onAdd ? (
-        <div className="pb-row">
+        <div className="pb-row" data-find={list ? `add:${list}` : undefined}>
           {fields.map((f) => (
             <Cell
               key={`${f.key}-${formKey}`}

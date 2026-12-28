@@ -31,6 +31,8 @@ export type CheckFinding = {
   code: CheckCode;
   concerns: Concern;
   sentence: string;
+  /** Where it is fixed, when that is not at the item it concerns. */
+  fixAt?: Concern;
   /** The playbook's never-claim or the lead's confidential item behind a sensitivity finding. */
   sourceItemId?: string;
 };
@@ -333,6 +335,7 @@ export function checkProposal(input: CheckInput): CheckFinding[] {
       found.push({
         code: "FIXED_PRICE_OUTSIDE_OPTIONS",
         concerns,
+        fixAt: { field: "options" },
         sentence: `Package "${pkg.name}" has a price but is in no option.`,
       });
     }
@@ -342,6 +345,7 @@ export function checkProposal(input: CheckInput): CheckFinding[] {
       found.push({
         code: "FIXED_PRICE_OUTSIDE_OPTIONS",
         concerns: { list: "deliverables", id: d.id },
+        fixAt: { field: "options" },
         sentence: `Deliverable "${d.title}" has a fixed price but its package is in no option.`,
       });
     }
@@ -352,7 +356,10 @@ export function checkProposal(input: CheckInput): CheckFinding[] {
     found.push({
       code: "PAYMENT_NOT_100",
       concerns: { field: "paymentSteps" },
-      sentence: `The payment steps add up to ${Number(percent.toFixed(4))} %, not 100 %.`,
+      sentence:
+        p.paymentSteps.length === 0
+          ? "Add the payment steps: together they make 100 %."
+          : `The payment steps add up to ${Number(percent.toFixed(4))} %, not 100 %.`,
     });
   }
 

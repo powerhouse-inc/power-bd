@@ -157,7 +157,7 @@ export function DetailsTab({
           <Icon name="user" />
           Recipient
         </div>
-        <div className="pb-prop__value">
+        <div className="pb-prop__value" data-find="field:recipient">
           <select
             className="pb-select pb-input--auto"
             aria-label="Recipient"
@@ -191,25 +191,31 @@ export function DetailsTab({
           <Icon name="organisations" />
           Contracting entity
         </div>
-        <div className="pb-prop__value is-readonly">
+        <div
+          className="pb-prop__value is-readonly"
+          data-find="field:contractingEntity"
+        >
           <div className="pb-basis-full">
-      <VaultNotes
-        label="A company fact in the vault"
-        notes={s.contractingEntity ? [s.contractingEntity] : []}
-        single
-        disabled={disabled}
-        error={entityRun.error ?? undefined}
-        onAdd={(n) =>
-          entityRun.run((e) =>
-            send(actions.setProposalParties({ contractingEntity: n }), e),
-          )
-        }
-        onRemove={() =>
-          entityRun.run((e) =>
-            send(actions.setProposalParties({ contractingEntity: null }), e),
-          )
-        }
-      />
+            <VaultNotes
+              label="A company fact in the vault"
+              notes={s.contractingEntity ? [s.contractingEntity] : []}
+              single
+              disabled={disabled}
+              error={entityRun.error ?? undefined}
+              onAdd={(n) =>
+                entityRun.run((e) =>
+                  send(actions.setProposalParties({ contractingEntity: n }), e),
+                )
+              }
+              onRemove={() =>
+                entityRun.run((e) =>
+                  send(
+                    actions.setProposalParties({ contractingEntity: null }),
+                    e,
+                  ),
+                )
+              }
+            />
           </div>
         </div>
       </div>

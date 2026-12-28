@@ -10,7 +10,7 @@ import type { ProposalState } from "document-models/proposal";
 import { formatMoney, formatMoneyCompact } from "../format/index.js";
 import { isLiveProposal, valueOf } from "../overview/proposals.js";
 import type { Record_ } from "../overview/types.js";
-import { checkProposal } from "../proposal-check/proposal-check.js";
+import { proposalFindings } from "../proposal-check/missing-parts.js";
 import {
   PROPOSAL_STATUS,
   checkInput,
@@ -212,7 +212,7 @@ export function proposalRows(input: ProposalRowsInput): ProposalRow[] {
     const lead = input.leads.find((l) => l.id === p.leadId)?.state;
     const findings =
       p.status === "DRAFT"
-        ? checkProposal(
+        ? proposalFindings(
             checkInput({
               proposal: p,
               playbook: input.playbook,

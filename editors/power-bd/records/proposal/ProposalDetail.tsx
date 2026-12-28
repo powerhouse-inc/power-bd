@@ -12,10 +12,8 @@ import { dispatchWith, useRun } from "../../components/shared/useRun.js";
 import { useToday } from "../../components/shared/useToday.js";
 import { approvalGate } from "../../kit/approval-gate/approval-gate.js";
 import { organisationLabel } from "../../kit/organisation-list/organisation-list.js";
-import {
-  checkProposal,
-  proposalCodes,
-} from "../../kit/proposal-check/proposal-check.js";
+import { proposalFindings } from "../../kit/proposal-check/missing-parts.js";
+import { proposalCodes } from "../../kit/proposal-check/proposal-check.js";
 import { copyProposal } from "../../kit/proposal-copy/index.js";
 import { markdownFileName } from "../../kit/proposal-render/pictures.js";
 import { proposalBlocks } from "../../kit/proposal-render/proposal-render.js";
@@ -44,7 +42,12 @@ import { useCopy } from "./useCopy.js";
 import { usePageView, usePreviewMode } from "./usePageView.js";
 import { stepAction, useStartProposal } from "./useStartProposal.js";
 import { useWithPictures } from "./useWithPictures.js";
-import { useContactDocumentsInSelectedDrive, useDecisionDocumentsInSelectedDrive, useLeadDocumentsInSelectedDrive, usePlaybookDocumentsInSelectedDrive } from "../../components/useDriveDocuments.js";
+import {
+  useContactDocumentsInSelectedDrive,
+  useDecisionDocumentsInSelectedDrive,
+  useLeadDocumentsInSelectedDrive,
+  usePlaybookDocumentsInSelectedDrive,
+} from "../../components/useDriveDocuments.js";
 import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
 import { DeleteRecord } from "../../components/shared/DeleteRecord.js";
 
@@ -99,7 +102,7 @@ export function ProposalDetail({
   const names = partyNames({ contacts, lead, recipient: s.recipient });
   const rules = statusRules(s.status);
   const totals = computeProposalTotals(s);
-  const findings = checkProposal(
+  const findings = proposalFindings(
     checkInput({
       proposal: s,
       playbook,
