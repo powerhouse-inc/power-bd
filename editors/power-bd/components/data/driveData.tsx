@@ -95,12 +95,18 @@ function serverBackend(base: string, driveId: string) {
   return backend;
 }
 
+/** The live copies that were on the screen before: they missed what changed while they weren't. */
+const opened = new WeakSet<LiveDrive>();
+
 /** Keeps a server drive's live copy current: the change feed while visible, paused when hidden, and a slow safety net. */
 function useKeptCurrent(backend: DriveBackend) {
   useEffect(() => {
     if (backend.kind !== "server") return;
     const { base, driveId, live } = backend;
+    const left = opened.has(live);
+    opened.add(live);
     return keepCurrent({
+      left,
       listen: ({ onEvent, onDown }) =>
         startLiveFeed(base, driveId, live, {
           onEvent,
