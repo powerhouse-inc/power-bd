@@ -300,6 +300,14 @@ describe("vaultDrives", () => {
     ]);
   });
 
+  it("passes over an account, a drive without a name or a list of files", () => {
+    const account = { header: { id: "me", meta: { preferredEditor: "account" } } };
+    const bare = { header: { id: "v", meta: { preferredEditor: "knowledge-vault" } }, state: {} };
+    expect(vaultDrives([account, bare], "bd")).toEqual([
+      { id: "v", name: "Unnamed vault" },
+    ]);
+  });
+
   it("lists nothing when no drive is a vault", () => {
     expect(vaultDrives([drive("x", "Workflows")], "me")).toEqual([]);
     expect(vaultDrives(undefined, "me")).toEqual([]);

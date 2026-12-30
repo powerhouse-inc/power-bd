@@ -6,7 +6,7 @@ import {
   useDocumentSafe,
   useDocuments,
   useDriveById,
-  useNodesInSelectedDrive,
+  useDriveNodes as useConnectNodes,
   useSelectedDriveId,
   useSwitchboards,
   useUser,
@@ -32,6 +32,7 @@ import {
   createLiveDrive,
   type LiveDrive,
 } from "../../kit/live-drive/live-drive.js";
+import { plainError } from "../../kit/live-drive/plain-error.js";
 import { askMayChange } from "../access/accessApi.js";
 import { placeDrive, type DriveHome } from "../access/useDriveSwitchboard.js";
 import {
@@ -107,24 +108,19 @@ function useKeptCurrent(backend: DriveBackend) {
     opened.add(live);
     return keepCurrent({
       left,
-      listen: ({ onEvent, onDown }) =>
-        startLiveFeed(base, driveId, live, {
-          onEvent,
-          onDown: (error) => {
-            onDown(error);
-            console.warn(
-              "Power BD: live updates paused; checking the server every minute.",
-              error,
-            );
-          },
-        }),
+      listen: (onUp) => startLiveFeed(base, live, onUp),
       refresh: () => {
         void live.refresh();
       },
+      failed: () => live.getSnapshot().error !== undefined,
       visible: () => document.visibilityState === "visible",
       onVisibility: (listener) => {
         document.addEventListener("visibilitychange", listener);
         return () => document.removeEventListener("visibilitychange", listener);
+      },
+      onOnline: (listener) => {
+        window.addEventListener("online", listener);
+        return () => window.removeEventListener("online", listener);
       },
     });
   }, [backend]);
@@ -201,13 +197,21 @@ function useLiveSnapshot(backend: DriveBackend | undefined) {
   return useSyncExternalStore(
     live ? live.subscribe : noSubscribe,
     live ? live.getSnapshot : nothing,
+    live ? live.getSnapshot : nothing,
   );
 }
 
-/** The drive's tree, or undefined until known. */
+/** The tree as Connect has it; for a server drive nothing is asked, the live copy has it. */
+function useNodesFromConnect() {
+  const isServer = useDriveBackend()?.kind === "server";
+  const selected = useSelectedDriveId();
+  return useConnectNodes(isServer ? undefined : selected);
+}
+
+/** The tree of the drive, or undefined until known. */
 export function useDriveNodes() {
   const backend = useDriveBackend();
-  const connect = useNodesInSelectedDrive();
+  const connect = useNodesFromConnect();
   const snapshot = useLiveSnapshot(backend);
   return backend?.kind === "server" ? snapshot?.nodes : connect;
 }
@@ -232,7 +236,7 @@ const check = createLoadableChecks({
  * views on what they show until the new set has loaded.
  */
 function useConnectDocuments(enabled: boolean) {
-  const nodes = useNodesInSelectedDrive();
+  const nodes = useNodesFromConnect();
   const cache = useDocumentCache();
   const listed = useMemo(
     () =>
@@ -270,7 +274,7 @@ export function useDriveRecordsReader(): () => Promise<
   readonly PHDocument[] | undefined
 > {
   const backend = useDriveBackend();
-  const nodes = useNodesInSelectedDrive();
+  const nodes = useNodesFromConnect();
   const cache = useDocumentCache();
   return useCallback(async () => {
     if (backend?.kind === "server") {
@@ -306,6 +310,15 @@ export function useRecordSafe(id: string | undefined): PHDocument | undefined {
     : connect;
 }
 
+/**
+ * A record without the changes that are still on their way to its server: what
+ * a field with typed text starts from, so a refusal leaves that text alone.
+ */
+export function useSaved<D extends PHDocument>(document: D): D {
+  const snapshot = useLiveSnapshot(useDriveBackend());
+  return (snapshot?.saved.get(document.header.id) as D | undefined) ?? document;
+}
+
 /** The drive's icon as kept. */
 export function useDriveIcon(driveId: string): string | null | undefined {
   const backend = useDriveBackend();
@@ -339,6 +352,21 @@ export interface DriveWrite {
   remove: (documentId: string) => Promise<void>;
 }
 
+/**
+ * What the person did that sends a write, as the browser names it while its
+ * handler runs. Leaving a text field: the field shows what was typed, and
+ * drawing it anew before the server has answered would lose that text when it
+ * refuses. The second click of a double click: the first one has changed what
+ * the button does, so it would take back what the first one did.
+ */
+function sentBy(): { leavingField: boolean; secondClick: boolean } {
+  const event = typeof window === "undefined" ? undefined : window.event;
+  return {
+    leavingField: event?.type === "focusout",
+    secondClick: event?.type === "click" && (event as MouseEvent).detail > 1,
+  };
+}
+
 function writesFor(
   backend: DriveBackend | undefined,
   selectedDriveId: string | undefined,
@@ -352,15 +380,18 @@ function writesFor(
       }
     : backend?.kind === "server"
       ? async (actions, documentId, onErrors, onSuccess) => {
+          const { leavingField, secondClick } = sentBy();
+          if (secondClick && backend.live.isWriting(documentId)) return;
           try {
             const { document, rejected } = await backend.live.write(
               documentId,
               Array.isArray(actions) ? actions : [actions],
+              leavingField,
             );
             if (rejected.length > 0) onErrors?.(rejected);
             onSuccess?.(document, { rejected });
           } catch (e) {
-            onErrors?.([e instanceof Error ? e : new Error(String(e))]);
+            onErrors?.([plainError(e)]);
           }
         }
       : async (actions, documentId, onErrors, onSuccess) => {
@@ -393,8 +424,12 @@ function writesFor(
     remove: async (documentId) => {
       if (!writable) throw new Error(VIEW_ONLY);
       if (backend?.kind === "server") {
-        await deleteOnServer(backend.base, documentId);
-        await backend.live.syncTree();
+        const { base, live } = backend;
+        try {
+          await live.remove(documentId, () => deleteOnServer(base, documentId));
+        } catch (e) {
+          throw plainError(e);
+        }
         return;
       }
       const driveId = backend?.driveId ?? selectedDriveId;

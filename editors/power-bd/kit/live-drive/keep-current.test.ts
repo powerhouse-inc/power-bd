@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  FEED_DOWN_MS,
+  FAILED_MS,
   HIDE_CLOSE_MS,
   keepCurrent,
   SAFETY_NET_MS,
@@ -8,18 +8,18 @@ import {
 
 function harness(initiallyVisible = true, left = false) {
   let isVisible = initiallyVisible;
+  let isFailed = false;
   let listeners: (() => void)[] = [];
+  let online: (() => void) | undefined;
   let opened = 0;
   let closed = 0;
-  let callbacks:
-    | { onEvent: () => void; onDown: (error: unknown) => void }
-    | undefined;
+  let up: (() => void) | undefined;
   const refresh = vi.fn();
 
   const stop = keepCurrent({
-    listen: (cb) => {
+    listen: (onUp) => {
       opened++;
-      callbacks = cb;
+      up = onUp;
       let active = true;
       return () => {
         if (!active) return;
@@ -28,6 +28,7 @@ function harness(initiallyVisible = true, left = false) {
       };
     },
     refresh,
+    failed: () => isFailed,
     left,
     visible: () => isVisible,
     onVisibility: (fn) => {
@@ -35,6 +36,10 @@ function harness(initiallyVisible = true, left = false) {
       return () => {
         listeners = listeners.filter((l) => l !== fn);
       };
+    },
+    onOnline: (fn) => {
+      online = fn;
+      return () => undefined;
     },
   });
 
@@ -56,8 +61,11 @@ function harness(initiallyVisible = true, left = false) {
     get active() {
       return opened - closed;
     },
-    emitEvent: () => callbacks?.onEvent(),
-    emitDown: (error = new Error("down")) => callbacks?.onDown(error),
+    connect: () => up?.(),
+    goOnline: () => online?.(),
+    fail: (next: boolean) => {
+      isFailed = next;
+    },
   };
 }
 
@@ -127,12 +135,12 @@ describe("keepCurrent", () => {
     h.stop();
   });
 
-  it("makes zero refreshes on brief tab switches inside the grace window when the feed is up", () => {
+  it("makes zero refreshes on brief tab switches inside the grace window", () => {
     vi.useFakeTimers();
     const h = harness(true);
-    vi.advanceTimersByTime(2 * FEED_DOWN_MS);
-    // Brief tab switches inside the grace window make zero refreshes,
-    // and duplicate visible events do not start a second poll timer.
+    h.connect();
+    vi.advanceTimersByTime(2 * FAILED_MS);
+    // Duplicate visible events do not start a second poll timer.
     h.setVisible(true);
     h.setVisible(false);
     vi.advanceTimersByTime(HIDE_CLOSE_MS - 1000);
@@ -143,32 +151,57 @@ describe("keepCurrent", () => {
     h.stop();
   });
 
-  it("checks every 5 minutes while the feed is up, since it reconnects without a word, and every minute while it is down", () => {
+  it("catches up each time the feed is up again, as after a restart of the server", () => {
     vi.useFakeTimers();
     const h = harness(true);
+    // The first connection missed nothing: the copy was read as it opened.
+    h.connect();
+    expect(h.refresh).toHaveBeenCalledTimes(0);
+    h.connect();
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    h.connect();
+    expect(h.refresh).toHaveBeenCalledTimes(2);
+    h.stop();
+  });
 
+  it("connects anew and catches up when the network is back, a hidden tab only once it is seen", () => {
+    vi.useFakeTimers();
+    const h = harness(true);
+    h.connect();
+    h.goOnline();
+    expect(h.opened).toBe(2);
+    expect(h.active).toBe(1);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+
+    h.setVisible(false);
+    h.goOnline();
+    expect(h.active).toBe(0);
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    h.setVisible(true);
+    expect(h.active).toBe(1);
+    expect(h.refresh).toHaveBeenCalledTimes(2);
+
+    h.stop();
+    h.goOnline();
+    expect(h.active).toBe(0);
+    expect(h.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks every 5 minutes, and every minute while the last read failed", () => {
+    vi.useFakeTimers();
+    const h = harness(true);
     vi.advanceTimersByTime(4 * 60_000);
     expect(h.refresh).toHaveBeenCalledTimes(0);
     vi.advanceTimersByTime(60_000);
     expect(h.refresh).toHaveBeenCalledTimes(1);
 
-    // When the feed goes down, polls every minute while visible.
-    h.emitDown();
-    vi.advanceTimersByTime(FEED_DOWN_MS);
+    h.fail(true);
+    vi.advanceTimersByTime(FAILED_MS);
     expect(h.refresh).toHaveBeenCalledTimes(2);
 
-    // A live event marks the feed healthy again, returning to the slower cadence.
-    h.emitEvent();
+    h.fail(false);
     vi.advanceTimersByTime(4 * 60_000);
     expect(h.refresh).toHaveBeenCalledTimes(2);
-
-    // Returning from a brief hide while the feed is down reconnects and refreshes.
-    h.emitDown();
-    h.setVisible(false);
-    h.setVisible(true);
-    expect(h.opened).toBe(2);
-    expect(h.refresh).toHaveBeenCalledTimes(3);
-
     h.stop();
   });
 

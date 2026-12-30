@@ -47,6 +47,7 @@ import { StepsSection } from "./StepsSection.js";
 import { SubmissionsSection } from "./SubmissionsSection.js";
 import { useBdSettingsDocumentsInSelectedDrive, useContactDocumentsInSelectedDrive, useDecisionDocumentsInSelectedDrive, useOpportunityDocumentsInSelectedDrive } from "../../components/useDriveDocuments.js";
 import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
+import { useSaved } from "../../components/data/driveData.js";
 import { DeleteRecord } from "../../components/shared/DeleteRecord.js";
 import { ShareRecord } from "../../components/shared/ShareRecord.js";
 
@@ -59,6 +60,8 @@ export function OpportunityDetail({
   dispatch: DocumentDispatch<OpportunityAction>;
 }) {
   const s = document.state.global;
+  // The date fields start from what is saved: drawn anew while a date is typed, they would lose the focus.
+  const saved = useSaved(document).state.global;
   const renameEntry = useRenameRecord(document.header.id);
   const team = useTeam();
   const me = useUser()?.address ?? "";
@@ -385,8 +388,8 @@ export function OpportunityDetail({
                 className="pb-input pb-w-160"
                 type="date"
                 aria-label="Decide by"
-                defaultValue={(s.decideBy ?? "").slice(0, 10)}
-                key={`d${s.decideBy ?? ""}`}
+                defaultValue={(saved.decideBy ?? "").slice(0, 10)}
+                key={`d${saved.decideBy ?? ""}`}
                 onChange={(e) =>
                   dates.run((er) =>
                     send(
@@ -413,8 +416,8 @@ export function OpportunityDetail({
                 className="pb-input pb-w-160"
                 type="date"
                 aria-label="Expected opening"
-                defaultValue={(s.expectedOpening ?? "").slice(0, 10)}
-                key={`o${s.expectedOpening ?? ""}`}
+                defaultValue={(saved.expectedOpening ?? "").slice(0, 10)}
+                key={`o${saved.expectedOpening ?? ""}`}
                 onChange={(e) =>
                   dates.run((er) =>
                     send(

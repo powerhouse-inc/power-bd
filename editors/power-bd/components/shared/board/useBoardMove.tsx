@@ -96,12 +96,16 @@ export function useBoardMove<K extends string>({
     const follow =
       remindOn && option.act === "PARK_LEAD" ? remind?.(key, reason ?? "", remindOn) : null;
     dispatchTo(action, documentId, refuse)
-      .then(() => (!refused && follow ? dispatchTo(follow.action, follow.documentId, refuse) : undefined))
-      .catch((e: unknown) => refuse(e instanceof Error ? [e] : []))
-      .finally(() => {
-        setBusy(false);
+      .then(() => {
+        // Refused: the question stays, with the reason that was typed.
+        if (refused) return;
         setAsk(null);
-      });
+        return follow
+          ? dispatchTo(follow.action, follow.documentId, refuse)
+          : undefined;
+      })
+      .catch((e: unknown) => refuse(e instanceof Error ? [e] : []))
+      .finally(() => setBusy(false));
   };
 
   /** Puts a card on a column: sets the one status at once, or asks first. */

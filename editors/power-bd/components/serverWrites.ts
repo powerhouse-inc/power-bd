@@ -4,15 +4,14 @@ import {
   ambientRenownSigner,
   ambientRenownTokenProvider,
   baseDocumentModels,
-  makeAuthConnectionParams,
-  phDocumentFromGetDocument,
-  startDocumentChangesSubscription,
-  subscriptionsUrlFromGraphqlUrl,
 } from "@powerhousedao/reactor-browser";
 import { addFolder, moveNode, setDriveIcon, updateNode } from "@powerhousedao/shared/document-drive";
-import { generateId, setName, type PHDocument } from "document-model";
+import { generateId, setName, type Action, type PHDocument } from "document-model";
 import type { DriveSource, LiveDrive } from "../kit/live-drive/live-drive.js";
+import { isNoAnswer } from "../kit/live-drive/plain-error.js";
 import { documentModels } from "../../../document-models/document-models.js";
+import { hear } from "../from-server.js";
+import { readRevisions } from "./access/accessApi.js";
 
 /**
  * Writes that go straight to a shared drive's server instead of through
@@ -87,10 +86,45 @@ export async function setIconOnServer(base: string, driveId: string, icon: strin
   await serverClient(base).execute(driveId, "main", [setDriveIcon({ icon })]);
 }
 
-/** The drive's server as the live copy reads and writes it. */
+/**
+ * The record as these actions would leave it, worked out with its own model;
+ * undefined when the model would refuse one or only the server can say.
+ */
+export function preview(document: PHDocument, actions: readonly Action[]): PHDocument | undefined {
+  const model = documentModels.find(
+    (m) => m.documentModel.global.id === document.header.documentType,
+  );
+  if (!model) return undefined;
+  try {
+    let next = document;
+    for (const action of actions) {
+      next = model.reducer(next as never, action as never) as PHDocument;
+      const last = next.operations[action.scope]?.at(-1);
+      if (last?.error) return undefined;
+    }
+    return next;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The server of the drive as the live copy reads and writes it. */
 export function serverDriveSource(base: string, driveId: string): DriveSource {
   const client = serverClient(base);
   const one = (id: string) => client.get<PHDocument>(id);
+  /** One refused or missing record fails a batch: ask which can be read, and read those. */
+  const readable = async (chunk: readonly string[]) => {
+    try {
+      const there = await readRevisions(base, chunk);
+      const ids = chunk.filter((id) => there.has(id));
+      if (ids.length === 0) return [];
+      if (ids.length < chunk.length) return await client.getMany<PHDocument>(ids);
+    } catch (e) {
+      if (isNoAnswer(e)) throw e;
+    }
+    const settled = await Promise.allSettled(chunk.map(one));
+    return settled.flatMap((s) => (s.status === "fulfilled" ? [s.value] : []));
+  };
   return {
     getDrive: () => one(driveId),
     getMany: async (ids) => {
@@ -99,15 +133,17 @@ export function serverDriveSource(base: string, driveId: string): DriveSource {
         const chunk = ids.slice(i, i + GET_MANY_CHUNK_SIZE);
         try {
           out.push(...(await client.getMany<PHDocument>([...chunk])));
-        } catch {
-          // One refused or missing record fails a batch: ask one by one and keep the rest.
-          const settled = await Promise.allSettled(chunk.map(one));
-          for (const s of settled) if (s.status === "fulfilled") out.push(s.value);
+        } catch (e) {
+          // A lost connection is no refusal: nothing may look empty for it.
+          if (isNoAnswer(e)) throw e;
+          out.push(...(await readable(chunk)));
         }
       }
       return out;
     },
+    revisions: (ids) => readRevisions(base, ids),
     execute: (id, actions) => client.execute<PHDocument>(id, "main", [...actions]),
+    preview,
   };
 }
 
@@ -119,31 +155,24 @@ export async function renameOnServer(base: string, driveId: string, id: string, 
 }
 
 /**
- * Listens to the server's change feed and hands this drive's changes to its
- * live copy. The feed carries every document the server changes, whole, so
- * only this drive and its records are taken. `onEvent` hears every event (the
- * feed is alive); `onDown` hears when it gave up.
+ * Listens to what changes on the server and tells the live copy, which picks
+ * what belongs to its drive. The feed names the changed documents without
+ * sending them, and reconnects for as long as it takes; `onUp` hears each
+ * time it is connected.
  */
-export function startLiveFeed(
-  base: string,
-  driveId: string,
-  live: LiveDrive,
-  { onEvent, onDown }: { onEvent: () => void; onDown: (error: unknown) => void },
-): () => void {
-  return startDocumentChangesSubscription({
-    wsUrl: subscriptionsUrlFromGraphqlUrl(`${base}/graphql`),
-    connectionParams: makeAuthConnectionParams(ambientRenownTokenProvider),
-    onEvent: (event) => {
-      onEvent();
-      const parentId = event.context?.parentId ?? null;
-      const mine = event.documents.filter((d) => live.holds(d.id));
-      if (mine.length === 0 && parentId !== driveId) return;
+export function startLiveFeed(base: string, live: LiveDrive, onUp: () => void): () => void {
+  return hear(
+    `${base}/graphql`,
+    ({ type, documents, context }) =>
       void live.change({
-        type: event.type,
-        documents: mine.map((d) => phDocumentFromGetDocument(d)),
-        parentId,
-      });
-    },
-    onError: onDown,
-  });
+        type,
+        documents: documents.map(({ header }) => ({
+          id: header.id,
+          revision: header.revision ?? {},
+        })),
+        parentId: context?.parentId,
+        childId: context?.childId,
+      }),
+    onUp,
+  );
 }

@@ -377,9 +377,8 @@ export function Figures({
                       caption: caption || undefined,
                     }),
                   e,
-                ),
+                ).then((added) => added && setCaption("")),
             );
-            setCaption("");
           }}
         />
       </div>

@@ -268,7 +268,8 @@ export const VAULT_APP_ID = "knowledge-vault";
 
 export interface DriveLike {
   header: { id: string; meta?: { preferredEditor?: string | null } | null };
-  state: { global: { name?: string | null } };
+  /** An account is a drive without a name or a list of files. */
+  state?: { global?: { name?: string | null } };
 }
 
 /** The drives a vault can be chosen from: those opened with the vault app, never this one. */
@@ -284,6 +285,6 @@ export function vaultDrives(
     )
     .map((d) => ({
       id: d.header.id,
-      name: d.state.global.name || "Unnamed vault",
+      name: d.state?.global?.name || "Unnamed vault",
     }));
 }

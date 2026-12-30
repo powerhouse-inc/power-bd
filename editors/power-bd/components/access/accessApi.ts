@@ -13,8 +13,10 @@ import {
   type Level,
   type Probe,
 } from "../../kit/access/access.js";
+import { revisionsFrom, revisionsQuery } from "../../kit/drive/revisions.js";
 import { DRIVE_TREE_QUERY, serverDriveFrom } from "../../kit/drive/server-drive.js";
 import type { DriveSnapshot } from "../../kit/init-drive.js";
+import type { Revisions } from "../../kit/live-drive/live-drive.js";
 
 type Reply = { status: number; body: unknown } | { failed: string };
 
@@ -114,3 +116,25 @@ export async function askMayChange(base: string, driveId: string): Promise<boole
   );
 }
 
+/** A few bytes per document: 1,000 records are four small requests. */
+const MOST_AT_ONCE = 250;
+
+/** How far the server has these documents; one it refuses or no longer has is left out. */
+export async function readRevisions(
+  base: string,
+  ids: readonly string[],
+): Promise<Map<string, Revisions>> {
+  const all = new Map<string, Revisions>();
+  for (let from = 0; from < ids.length; from += MOST_AT_ONCE) {
+    const some = ids.slice(from, from + MOST_AT_ONCE);
+    const { query, variables } = revisionsQuery(some);
+    const reply = await post(base + "/graphql", query, variables);
+    if ("failed" in reply) throw new Error(unreachable(reply.failed));
+    if (reply.status >= 500) throw new Error(unreachable("HTTP " + reply.status));
+    const found = revisionsFrom(some, reply.body);
+    if (!found)
+      throw new Error(readAnswer(reply.status, reply.body).error ?? "The server gave no answer.");
+    for (const [id, revisions] of found) all.set(id, revisions);
+  }
+  return all;
+}

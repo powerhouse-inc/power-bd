@@ -5,6 +5,7 @@ import type { IconName } from "../../../design-system/icons.js";
 import { EmptyPlace } from "./EmptyPlace.js";
 import { Sprite } from "./Icon.js";
 import { useInShell } from "./ShellContext.js";
+import { useSaved } from "./data/driveData.js";
 import { useNameInStep } from "./shared/useRenameRecord.js";
 import { recordTitle } from "../kit/record-name/index.js";
 import "../kit/design.js";
@@ -41,10 +42,12 @@ export function RecordFrame({
 }) {
   const inShell = useInShell();
   const { noun, icon } = RECORD_KINDS[kind];
+  // A title still on its way may be refused: only a saved one renames the entry.
+  const saved = useSaved(document);
   useNameInStep(
     document.header.id,
-    document.header.name,
-    recordTitle(document.header.documentType, document.state),
+    saved.header.name,
+    recordTitle(saved.header.documentType, saved.state),
   );
   const body = children ?? (
     <div className="pb-page">

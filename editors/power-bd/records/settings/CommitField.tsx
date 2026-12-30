@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useTyped } from "../../components/shared/useTyped.js";
 
 /** A labelled input that saves where it is edited: on leaving it, or on Enter. */
 export function CommitField({
@@ -13,18 +13,20 @@ export function CommitField({
 }: {
   label: string;
   value: string;
-  onCommit: (value: string) => void;
+  /** Gives back "" when it does not take an empty value. */
+  onCommit: (value: string) => unknown;
   error?: string;
   help?: string;
   suffix?: string;
   inputMode?: "numeric";
   mono?: boolean;
 }) {
-  const [edited, setEdited] = useState<string>();
-  const draft = edited ?? value;
+  const typed = useTyped(value);
   const commit = () => {
-    if (draft.trim() !== value) onCommit(draft.trim());
-    setEdited(undefined);
+    const text = typed.draft.trim();
+    if (text === value) return typed.reset();
+    typed.sent(text);
+    if (onCommit(text) === "") typed.reset();
   };
   return (
     <label className="pb-field">
@@ -32,14 +34,14 @@ export function CommitField({
       <span className="pb-flex pb-flex--center pb-gap-8">
         <input
           className={`pb-input${error ? " is-invalid" : ""}${mono ? " pb-mono" : ""}${suffix ? " pb-maxw-160" : ""}`}
-          value={draft}
+          value={typed.draft}
           inputMode={inputMode}
           aria-invalid={error ? true : undefined}
-          onChange={(e) => setEdited(e.target.value)}
+          onChange={(e) => typed.type(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setEdited(undefined);
+            if (e.key === "Escape") typed.reset();
           }}
         />
         {suffix && <span className="pb-muted pb-small">{suffix}</span>}

@@ -1,6 +1,7 @@
 import type { MarketAction } from "document-models/market";
 import { useState } from "react";
 import type { OnErrors } from "../../components/shared/relationship/common.js";
+import { useTyped } from "../../components/shared/useTyped.js";
 
 /** Sends one market action; the reducer's message goes to `onErrors`. */
 export type Send = (action: MarketAction, onErrors: OnErrors) => void;
@@ -26,18 +27,22 @@ export function NumberCell({
   onCommit: (value: number | null) => void;
 }) {
   const stored = value == null ? "" : String(value);
-  const [edited, setEdited] = useState<string>();
+  const typed = useTyped(stored);
   const [invalid, setInvalid] = useState(false);
-  const draft = edited ?? stored;
+  const reset = () => {
+    typed.reset();
+    setInvalid(false);
+  };
   const commit = () => {
-    const text = draft.trim().replace(/[\s,]/g, "");
-    setEdited(undefined);
-    if (text === stored) return setInvalid(false);
-    if (text === "") return onCommit(null);
-    const n = Number(text);
-    const ok = Number.isFinite(n) && (!integer || Number.isInteger(n));
+    const text = typed.draft.trim().replace(/[\s,]/g, "");
+    if (text === stored) return reset();
+    const n = text === "" ? null : Number(text);
+    const ok =
+      n === null || (Number.isFinite(n) && (!integer || Number.isInteger(n)));
     setInvalid(!ok);
-    if (ok) onCommit(n);
+    if (!ok) return;
+    typed.sent(text);
+    onCommit(n);
   };
   return (
     <input
@@ -46,14 +51,14 @@ export function NumberCell({
       aria-invalid={invalid || undefined}
       inputMode={integer ? "numeric" : "decimal"}
       placeholder="Not counted"
-      value={draft}
+      value={typed.draft}
       disabled={disabled}
       title={invalid ? (integer ? "A whole number" : "A number") : undefined}
-      onChange={(e) => setEdited(e.target.value)}
+      onChange={(e) => typed.type(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") setEdited(undefined);
+        if (e.key === "Escape") reset();
       }}
     />
   );

@@ -38,9 +38,12 @@ import {
 
 type Drive = NonNullable<ReturnType<typeof useDrives>>[number];
 
-/** The file entry for a document in a drive, if the drive lists it. */
-function entryIn(drive: Drive | undefined, documentId: string) {
-  return drive?.state.global.nodes.filter(isFileNodeKind).find((n) => n.id === documentId);
+/** The file entry for a document in a drive, if the drive lists it; an account is a drive without a list. */
+export function entryIn(drive: Drive | undefined, documentId: string) {
+  const nodes = (drive?.state as Partial<Drive["state"]> | undefined)?.global?.nodes as
+    | Drive["state"]["global"]["nodes"]
+    | undefined;
+  return nodes?.filter(isFileNodeKind).find((n) => n.id === documentId);
 }
 
 /**

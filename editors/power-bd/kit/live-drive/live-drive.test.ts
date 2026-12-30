@@ -46,19 +46,27 @@ const FOLDER: Node = {
 
 function server(nodes: Node[], records: Record<string, number>) {
   const state = { drive: doc("drive", 1, { nodes }), records: { ...records } };
+  const known = (ids: readonly string[]) =>
+    ids.filter((id) => id in state.records);
   const source: DriveSource = {
     getDrive: vi.fn(() => Promise.resolve(state.drive)),
     getMany: vi.fn((ids: readonly string[]) =>
+      Promise.resolve(known(ids).map((id) => doc(id, state.records[id]))),
+    ),
+    revisions: vi.fn((ids: readonly string[]) =>
       Promise.resolve(
-        ids
-          .filter((id) => id in state.records)
-          .map((id) => doc(id, state.records[id])),
+        new Map(known(ids).map((id) => [id, { global: state.records[id] }])),
       ),
     ),
     execute: vi.fn((id: string) => Promise.resolve(doc(id, 9))),
   };
   return { state, source };
 }
+
+/** A document as the change feed names it. */
+const at = (id: string, global: number) => ({ id, revision: { global } });
+/** The live copy, without the wait that gathers announced changes. */
+const copyOf = (source: DriveSource) => createLiveDrive("drive", source, 0);
 
 describe("a drive's live copy", () => {
   it("reads the tree and every record, in the tree's order", async () => {
@@ -94,12 +102,13 @@ describe("a drive's live copy", () => {
     });
   });
 
-  it("keeps the person's own changes that were saved while it read everything again", async () => {
+  it("keeps the changes a person saved while it read everything again", async () => {
     const { state, source } = server([file("a"), file("b")], { a: 1, b: 1 });
     const live = createLiveDrive("drive", source);
     await live.refresh();
 
-    // The records come back as they were before the person's changes.
+    // Both changed elsewhere, and come back as they were before the write here.
+    state.records = { a: 2, b: 2 };
     let answer: (documents: PHDocument[]) => void = () => undefined;
     const getMany = source.getMany as ReturnType<typeof vi.fn>;
     getMany.mockImplementationOnce(
@@ -116,7 +125,7 @@ describe("a drive's live copy", () => {
     );
     await live.write("drive", []);
 
-    answer([doc("a", 1), doc("b", 1)]);
+    answer([doc("a", 2), doc("b", 2)]);
     await reading;
     const { documents, nodes } = live.getSnapshot();
     expect(nodes?.map((n) => n.id)).toEqual(["a", "c"]);
@@ -166,38 +175,50 @@ describe("a drive's live copy", () => {
     await vi.waitFor(() => expect(source.getDrive).toHaveBeenCalledTimes(2));
   });
 
-  it("takes in a newer record the server announced, and ignores older and foreign ones", async () => {
-    const { source } = server([file("a")], { a: 2 });
-    const live = createLiveDrive("drive", source);
+  it("reads a newer record the server announced, and nothing for older and foreign ones", async () => {
+    const { state, source } = server([file("a")], { a: 2 });
+    const live = copyOf(source);
     await live.refresh();
     const listener = vi.fn();
     live.subscribe(listener);
-    await live.change({ type: "UPDATED", documents: [doc("a", 3)] });
-    expect(live.getSnapshot().byId.get("a")?.header.revision).toEqual({
-      global: 3,
-    });
+    state.records.a = 3;
+    await live.change({ type: "updated", documents: [at("a", 3)] });
+    expect(live.getSnapshot().byId.get("a")?.header.revision.global).toBe(3);
     await live.change({
-      type: "UPDATED",
-      documents: [doc("a", 1), doc("elsewhere", 5)],
+      type: "updated",
+      documents: [at("a", 1), at("elsewhere", 5)],
     });
-    expect(live.getSnapshot().byId.get("a")?.header.revision).toEqual({
-      global: 3,
-    });
-    expect(live.getSnapshot().byId.has("elsewhere")).toBe(false);
+    expect(source.getMany).toHaveBeenCalledTimes(2);
+    expect(source.getDrive).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("reads only the new record when the tree it was sent gains one, and drops a removed one", async () => {
+  it("reads a burst of announced changes in one go", async () => {
+    const { state, source } = server([file("a"), file("b")], { a: 1, b: 1 });
+    const live = copyOf(source);
+    await live.refresh();
+    state.records = { a: 4, b: 2 };
+    await Promise.all([
+      live.change({ type: "updated", documents: [at("a", 2)] }),
+      live.change({ type: "updated", documents: [at("b", 2)] }),
+      live.change({ type: "updated", documents: [at("a", 4)] }),
+    ]);
+    expect(source.getMany).toHaveBeenCalledTimes(2);
+    expect(source.getMany).toHaveBeenLastCalledWith(["a", "b"]);
+    expect(live.getSnapshot().byId.get("a")?.header.revision.global).toBe(4);
+  });
+
+  it("reads only the new record when the drive gains one, and drops a removed one", async () => {
     const { state, source } = server([file("a"), file("b")], {
       a: 1,
       b: 1,
       c: 1,
     });
-    const live = createLiveDrive("drive", source);
+    const live = copyOf(source);
     await live.refresh();
     (source.getMany as ReturnType<typeof vi.fn>).mockClear();
     state.drive = doc("drive", 2, { nodes: [file("a"), file("c")] });
-    await live.change({ type: "UPDATED", documents: [state.drive] });
+    await live.change({ type: "updated", documents: [at("drive", 2)] });
     expect(source.getMany).toHaveBeenCalledWith(["c"]);
     expect(live.getSnapshot().documents?.map((d) => d.header.id)).toEqual([
       "a",
@@ -205,30 +226,32 @@ describe("a drive's live copy", () => {
     ]);
   });
 
-  it("ignores a tree older than the one it holds", async () => {
+  it("does not ask for a tree older than the one it holds", async () => {
     const { state, source } = server([file("a")], { a: 1 });
     state.drive = doc("drive", 5, { nodes: [file("a")] });
-    const live = createLiveDrive("drive", source);
+    const live = copyOf(source);
     await live.refresh();
-    await live.change({
-      type: "UPDATED",
-      documents: [doc("drive", 4, { nodes: [] })],
-    });
-    expect(live.getSnapshot().nodes).toHaveLength(1);
+    await live.change({ type: "updated", documents: [at("drive", 4)] });
+    expect(source.getDrive).toHaveBeenCalledTimes(1);
   });
 
-  it("drops a deleted record", async () => {
-    const { source } = server([file("a"), file("b")], { a: 1, b: 1 });
-    const live = createLiveDrive("drive", source);
+  it("drops a deleted record, named as a document or as a child", async () => {
+    const { source } = server([file("a"), file("b"), file("c")], {
+      a: 1,
+      b: 1,
+      c: 1,
+    });
+    const live = copyOf(source);
     await live.refresh();
     await live.change({
       type: "DELETED",
-      documents: [doc("b", 2), doc("unrelated", 1)],
+      documents: [at("b", 2), at("unrelated", 1)],
     });
     expect(live.getSnapshot().documents?.map((d) => d.header.id)).toEqual([
       "a",
+      "c",
     ]);
-    await live.change({ type: "DELETED", documents: [doc("unrelated", 1)] });
+    await live.change({ type: "deleted", documents: [], childId: "c" });
     expect(live.getSnapshot().documents?.map((d) => d.header.id)).toEqual([
       "a",
     ]);
@@ -264,32 +287,27 @@ describe("a drive's live copy", () => {
     expect(source.getDrive).toHaveBeenCalledTimes(2);
   });
 
-  it("notes a failure when syncing the tree for a structural change fails", async () => {
-    const { source } = server([file("a")], { a: 1 });
-    const live = createLiveDrive("drive", source);
+  it("notes a failure when reading an announced change fails, and forgets it when the server answers", async () => {
+    const { state, source } = server([file("a")], { a: 1, n: 1 });
+    const live = copyOf(source);
     await live.refresh();
     (source.getDrive as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new Error("offline"),
     );
     await live.change({
-      type: "CHILD_ADDED",
+      type: "child_added",
       documents: [],
       parentId: "drive",
     });
     expect(live.getSnapshot().error).toBe("offline");
-  });
-
-  it("notes a failure to read the records a new tree lists", async () => {
-    const { source } = server([file("a")], { a: 1 });
-    const live = createLiveDrive("drive", source);
     await live.refresh();
+    expect(live.getSnapshot().error).toBeUndefined();
+
+    state.drive = doc("drive", 2, { nodes: [file("a"), file("n")] });
     (source.getMany as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new Error("timeout"),
     );
-    await live.change({
-      type: "UPDATED",
-      documents: [doc("drive", 2, { nodes: [file("a"), file("n")] })],
-    });
+    await live.change({ type: "updated", documents: [at("drive", 2)] });
     expect(live.getSnapshot().error).toBe("timeout");
   });
 
@@ -352,24 +370,12 @@ describe("a drive's live copy", () => {
     ]);
   });
 
-  it("knows which documents are this drive's", async () => {
-    const { source } = server([file("a"), file("listed-only")], { a: 1 });
-    const live = createLiveDrive("drive", source);
-    await live.refresh();
-    expect([
-      live.holds("drive"),
-      live.holds("a"),
-      live.holds("listed-only"),
-      live.holds("x"),
-    ]).toEqual([true, true, true, false]);
-  });
-
-  it("handles changes and questions that come before the first read", async () => {
+  it("ignores changes that come before the first read", async () => {
     const { source } = server([file("a")], { a: 1 });
-    const live = createLiveDrive("drive", source);
-    await live.change({ type: "UPDATED", documents: [doc("a", 2)] });
-    await live.change({ type: "DELETED", documents: [doc("a", 2)] });
-    expect(live.holds("a")).toBe(false);
+    const live = copyOf(source);
+    await live.change({ type: "updated", documents: [at("a", 2)] });
+    await live.change({ type: "deleted", documents: [at("a", 2)] });
+    expect(source.getMany).not.toHaveBeenCalled();
     expect(live.getSnapshot().status).toBe("loading");
   });
 
@@ -388,50 +394,41 @@ describe("a drive's live copy", () => {
     });
   });
 
-  it("compares documents that carry no revision as new", async () => {
-    const { source } = server([file("a")], { a: 1 });
-    const live = createLiveDrive("drive", source);
+  it("reads a record the server names without saying how far it is", async () => {
+    const { state, source } = server([file("a")], { a: 1 });
+    const live = copyOf(source);
     await live.refresh();
-    const bare = {
-      header: { id: "a" },
-      state: { global: {} },
-    } as unknown as PHDocument;
-    await live.change({ type: "UPDATED", documents: [bare] });
-    expect(live.getSnapshot().byId.get("a")?.header.revision).toEqual({
-      global: 1,
+    state.records.a = 4;
+    await live.change({
+      type: "updated",
+      documents: [{ id: "a", revision: {} }],
     });
-    const partial = {
-      header: { id: "a", revision: { global: 4, local: undefined } },
-      state: { global: {} },
-    } as unknown as PHDocument;
-    await live.change({ type: "UPDATED", documents: [partial] });
-    expect(live.getSnapshot().byId.get("a")?.header.revision).toEqual({
-      global: 4,
-      local: undefined,
-    });
+    expect(live.getSnapshot().byId.get("a")?.header.revision.global).toBe(4);
   });
 
-  it("keeps a newer record that arrived while an older copy was being fetched", async () => {
-    const { state, source } = server([file("a"), file("b")], { a: 1 });
-    const live = createLiveDrive("drive", source);
-    await live.refresh();
-    expect(live.getSnapshot().byId.has("b")).toBe(false);
-    let release: () => void = () => undefined;
-    (source.getMany as ReturnType<typeof vi.fn>).mockImplementationOnce(
-      (ids: readonly string[]) =>
-        new Promise((resolve) => {
-          release = () => resolve(ids.map((id) => doc(id, 1)));
-        }),
+  it("asks a drive of 1,000 records for them once, and afterwards only for what is newer", async () => {
+    const records = new Map(
+      Array.from({ length: 1000 }, (_, i) => ["r" + i, 1] as const),
     );
-    state.drive = doc("drive", 2, { nodes: [file("a"), file("b"), file("c")] });
-    const taking = live.change({ type: "UPDATED", documents: [state.drive] });
-    await live.change({ type: "UPDATED", documents: [doc("b", 5)] });
-    release();
-    await taking;
-    expect(live.getSnapshot().byId.get("b")?.header.revision).toEqual({
-      global: 5,
-    });
-    expect(live.getSnapshot().byId.has("c")).toBe(true);
+    const { state, source } = server(
+      [...records.keys()].map((id) => file(id)),
+      Object.fromEntries(records),
+    );
+    const live = copyOf(source);
+    await live.refresh();
+    expect(source.getMany).toHaveBeenCalledTimes(1);
+    expect(source.revisions).not.toHaveBeenCalled();
+    const drawn = live.getSnapshot();
+
+    // Back on the tab, nothing changed: nobody draws again.
+    await live.refresh();
+    expect(source.getMany).toHaveBeenCalledTimes(1);
+    expect(live.getSnapshot()).toBe(drawn);
+
+    state.records.r7 = 2;
+    await live.refresh();
+    expect(source.getMany).toHaveBeenCalledTimes(2);
+    expect(source.getMany).toHaveBeenLastCalledWith(["r7"]);
   });
 
   it("stops telling a listener that unsubscribed", async () => {
@@ -481,5 +478,112 @@ describe("rejectedActions", () => {
   it("reads a document without operations as nothing rejected", () => {
     const d = { header: { id: "a" } } as unknown as PHDocument;
     expect(rejectedActions(d, [])).toEqual([]);
+  });
+});
+
+describe("a change made here", () => {
+  const named = (name: string, id: string, more: object = {}) =>
+    ({
+      id,
+      type: "SET_NAME",
+      scope: "global",
+      input: { name, ...more },
+    }) as unknown as Action;
+  type Answer = { ok: (d: PHDocument) => void; no: (e: Error) => void };
+  /** A live copy whose server answers a write when told to. */
+  async function writing() {
+    const { state, source } = server([file("a"), file("b")], { a: 1, b: 1 });
+    const answers: Answer[] = [];
+    source.execute = vi.fn(
+      () => new Promise<PHDocument>((ok, no) => answers.push({ ok, no })),
+    );
+    source.preview = vi.fn((document, actions) => {
+      const name = (actions.at(0)?.input as { name: string }).name;
+      return { ...document, state: { global: { name } } } as never;
+    });
+    const live = copyOf(source);
+    await live.refresh();
+    const nameIn = (d: PHDocument | undefined) =>
+      (d?.state as unknown as { global: { name: string } }).global.name;
+    const name = () => nameIn(live.getSnapshot().byId.get("a"));
+    return { state, source, answers, live, name };
+  }
+
+  it("shows at once, and the answer of the server takes its place", async () => {
+    const { live, name, answers } = await writing();
+    const saved = live.getSnapshot().saved.get("a");
+    const done = live.write("a", [named("mine", "1")]);
+    expect(name()).toBe("mine");
+    expect(live.getSnapshot().saved.get("a")).toBe(saved);
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers.at(0)?.ok(doc("a", 2));
+    await done;
+    expect(name()).toBe("a");
+    expect(live.getSnapshot().saved.get("a")?.header.revision.global).toBe(2);
+  });
+
+  it("goes away again when the server refuses, and the other changes stay", async () => {
+    const { live, name, answers } = await writing();
+    const first = live.write("a", [named("one", "1")]);
+    const second = live.write("a", [named("two", "2")]);
+    expect(name()).toBe("two");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers.at(1)?.no(new Error("Forbidden"));
+    await expect(second).rejects.toThrow("Forbidden");
+    expect(name()).toBe("one");
+    answers.at(0)?.no(new Error("Failed to fetch"));
+    await expect(first).rejects.toThrow("Failed to fetch");
+    expect(name()).toBe("a");
+  });
+
+  it("is sent once for a double click, though ids and times differ", async () => {
+    const { live, source, answers } = await writing();
+    const click = (id: string) =>
+      live.write("a", [
+        named("x", id, { id: "new " + id, addedAt: new Date().toISOString() }),
+      ]);
+    const both = [click("1"), click("2")];
+    void live.write("a", [named("y", "3")]);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    expect(source.execute).toHaveBeenCalledTimes(2);
+    answers.at(0)?.ok(doc("a", 2));
+    const [one, two] = await Promise.all(both);
+    expect(one).toBe(two);
+
+    // Once it is answered, saying the same again is a new change.
+    void click("4");
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+  });
+
+  it("is waited for when only the server can say what it does", async () => {
+    const { live, name, source, answers } = await writing();
+    source.preview = undefined;
+    const done = live.write("a", [named("mine", "1")]);
+    void live.write("not here", [named("z", "2")]);
+    expect(name()).toBe("a");
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers.at(0)?.ok(doc("a", 2));
+    await done;
+  });
+
+  it("takes a deleted record off the list at once, and puts it back when refused", async () => {
+    const { state, live } = await writing();
+    const shown = () => live.getSnapshot().documents?.map((d) => d.header.id);
+    let refuse: (e: Error) => void = () => undefined;
+    const refused = live.remove(
+      "b",
+      () => new Promise((_, no) => (refuse = no)),
+    );
+    expect(shown()).toEqual(["a"]);
+    const again = vi.fn(() => Promise.resolve());
+    await live.remove("b", again);
+    expect(again).not.toHaveBeenCalled();
+    refuse(new Error("Forbidden"));
+    await expect(refused).rejects.toThrow("Forbidden");
+    expect(shown()).toEqual(["a", "b"]);
+
+    state.drive = doc("drive", 2, { nodes: [file("a")] });
+    await live.remove("b", () => Promise.resolve());
+    expect(live.getSnapshot().nodes?.map((n) => n.id)).toEqual(["a"]);
   });
 });

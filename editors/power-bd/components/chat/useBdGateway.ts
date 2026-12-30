@@ -10,6 +10,7 @@ import {
   type AiGatewayStatus,
   type UseAiGatewayResult,
 } from "@powerhousedao/reactor-browser/ai";
+import { placeDrive } from "../access/useDriveSwitchboard.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 /**
@@ -25,16 +26,10 @@ export function useBdGateway(driveId: string): UseAiGatewayResult {
   const [located, setLocated] = useState<{ driveId: string; url: string }>();
   useEffect(() => {
     const ask = new AbortController();
-    const place = async () => {
-      try {
-        return await directory?.locate(driveId, ask.signal);
-      } catch {
-        return undefined;
-      }
-    };
-    void place().then((entry) => {
-      if (!ask.signal.aborted)
-        setLocated({ driveId, url: entry ? `${entry.base}${AI_GATEWAY_PATH}` : AI_GATEWAY_PATH });
+    void placeDrive(directory, driveId, ask.signal).then((home) => {
+      if (ask.signal.aborted) return;
+      const base = home.kind === "server" ? home.base : "";
+      setLocated({ driveId, url: base + AI_GATEWAY_PATH });
     });
     return () => ask.abort();
   }, [directory, driveId]);

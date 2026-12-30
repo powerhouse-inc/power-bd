@@ -2,6 +2,7 @@ import { addDocument } from "@powerhousedao/reactor-browser";
 import { useState } from "react";
 import { topFolderId, type FolderName } from "../../kit/drive-plan.js";
 import { VIEW_ONLY } from "../../kit/access/access.js";
+import { plainError } from "../../kit/live-drive/plain-error.js";
 import { useDriveBackend, useDriveNodes, useDriveWritable } from "../data/driveData.js";
 import { createOnServer } from "../serverWrites.js";
 import { useSetSelectedNode } from "./useOpenRecord.js";
@@ -45,14 +46,15 @@ export function useCreateRecord(
       let id: string;
       if (backend?.kind === "server") {
         id = await createOnServer(backend.base, driveId, name, documentType, parent);
-        await backend.live.syncTree();
+        // The record exists now: a list that cannot be read is no reason to make it twice.
+        await backend.live.syncTree().catch(() => backend.live.refresh());
       } else {
         id = (await addDocument(driveId, name, documentType, parent)).id;
       }
       if (options.open ?? true) select(id);
       return id;
     } catch (e) {
-      setError(e instanceof Error ? e.message : failure);
+      setError(e instanceof Error ? plainError(e).message : failure);
       return undefined;
     } finally {
       setBusy(false);

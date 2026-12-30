@@ -1,23 +1,35 @@
 /**
- * A drive's live copy, read from and written to the server that keeps it.
+ * A copy of a drive, read from and written to the server that keeps it.
  *
- * Power BD keeps this instead of reading Connect's synced copy: that copy
- * starts empty on a member's first visit, and writes made through it leave as
- * batches the server refuses from anyone who is not its admin. Pure: the
- * server is a port, so the rules here are tested without a network.
+ * Power BD keeps this instead of reading the synced copy Connect holds: that
+ * copy starts empty on the first visit of a member, and writes made through it
+ * leave as batches the server refuses from anyone who is not its admin. Pure:
+ * the server is a port, so the rules here are tested without a network.
  */
 import type { Action, PHDocument } from "document-model";
 import { asNode } from "../drive/server-drive.js";
 import type { NodeLike } from "../drive-plan.js";
 
-/** What the live copy needs from the drive's server. */
+/** How far a document has come, by scope. */
+export type Revisions = Readonly<Record<string, number | undefined>>;
+
+/** What the live copy needs from the server of the drive. */
 export interface DriveSource {
   /** The drive document itself. */
   getDrive: () => Promise<PHDocument>;
   /** These records; one the server refuses or no longer has is left out. */
   getMany: (ids: readonly string[]) => Promise<readonly PHDocument[]>;
+  /** How far the server has these; one it refuses or no longer has is left out. */
+  revisions: (
+    ids: readonly string[],
+  ) => Promise<ReadonlyMap<string, Revisions>>;
   /** Applies actions to a document; returns it with the operations they appended. */
   execute: (id: string, actions: readonly Action[]) => Promise<PHDocument>;
+  /** The record as these actions would leave it; undefined when only the server can say. */
+  preview?: (
+    document: PHDocument,
+    actions: readonly Action[],
+  ) => PHDocument | undefined;
 }
 
 export interface LiveDriveSnapshot {
@@ -27,16 +39,20 @@ export interface LiveDriveSnapshot {
   drive?: PHDocument;
   /** The tree; undefined until first read. */
   nodes?: readonly NodeLike[];
-  /** The records, in the tree's order; undefined until first read. */
+  /** The records, in the order of the tree; undefined until first read. What
+   * the person changed shows here before the server has answered. */
   documents?: readonly PHDocument[];
   byId: ReadonlyMap<string, PHDocument>;
+  /** The records as the server has them, without changes still on their way. */
+  saved: ReadonlyMap<string, PHDocument>;
 }
 
-/** A change the server announced, with the documents as they now are. */
+/** A change the server announced: which documents, and how far they are now. */
 export interface DriveChange {
   type: string;
-  documents: readonly PHDocument[];
+  documents: readonly { id: string; revision: Revisions }[];
   parentId?: string | null;
+  childId?: string | null;
 }
 
 /** An action the document did not apply, as Connect reports one. */
@@ -82,6 +98,16 @@ function progress(document: PHDocument): number {
   );
 }
 
+/** Whether the server has something the held document lacks; one that does not say may. */
+function isNewer(there: Revisions, held: PHDocument | undefined): boolean {
+  const here: Revisions = held?.header.revision ?? {};
+  const scopes = Object.entries(there);
+  return (
+    scopes.length === 0 ||
+    scopes.some(([scope, n]) => (n ?? 0) > (here[scope] ?? 0))
+  );
+}
+
 function treeOf(drive: PHDocument): NodeLike[] {
   const nodes = (drive.state as { global?: { nodes?: unknown } } | undefined)
     ?.global?.nodes;
@@ -94,16 +120,62 @@ const fileIds = (nodes: readonly NodeLike[]) =>
   nodes.filter((n) => n.kind === "file").map((n) => n.id);
 const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function createLiveDrive(driveId: string, source: DriveSource) {
-  let snapshot: LiveDriveSnapshot = { status: "loading", byId: new Map() };
+const JUST_NOW_MS = 5_000;
+/**
+ * What a write says. The second click of a double click says the same as the
+ * first, but makes a new id and a new time for it.
+ */
+function saying(held: PHDocument | undefined, actions: readonly Action[]) {
+  const known = JSON.stringify(held?.state ?? null);
+  return JSON.stringify(
+    actions.map(({ type, scope, input }) => [type, scope, input]),
+    (key, value: unknown) => {
+      if (typeof value !== "string") return value;
+      if (key === "id" && !known.includes(value)) return "a new id";
+      const isNow =
+        key.endsWith("At") &&
+        Math.abs(Date.now() - Date.parse(value)) < JUST_NOW_MS;
+      return isNow ? "now" : value;
+    },
+  );
+}
+
+type Written = { document: PHDocument; rejected: Rejected[] };
+
+/** A change made here that the server has not answered yet. */
+interface UnderWay {
+  id: string;
+  actions: readonly Action[];
+  says: string;
+  answer: Promise<Written>;
+  /** The page shows it itself: nothing is previewed. */
+  quiet: boolean;
+
+  /** The preview, and the record it was made from. */
+  from?: PHDocument;
+  shown?: PHDocument;
+}
+
+/** How long announced changes are gathered, so a burst of them is one read. */
+const GATHER_MS = 250;
+
+export function createLiveDrive(
+  driveId: string,
+  source: DriveSource,
+  gatherMs = GATHER_MS,
+) {
+  /** What the server gave. */
+  let held: Omit<LiveDriveSnapshot, "saved"> = {
+    status: "loading",
+    byId: new Map(),
+  };
+  /** The same, with the changes made here that are under way. */
+  let snapshot: LiveDriveSnapshot = { ...held, saved: held.byId };
+  const underWay = new Set<UnderWay>();
+  const leaving = new Set<string>();
   const listeners = new Set<() => void>();
   let reading: Promise<void> | undefined;
   let again = false;
-
-  const publish = (next: Partial<LiveDriveSnapshot>) => {
-    snapshot = { ...snapshot, ...next };
-    for (const listener of listeners) listener();
-  };
   const ordered = (
     nodes: readonly NodeLike[],
     byId: ReadonlyMap<string, PHDocument>,
@@ -113,38 +185,62 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
       return d ? [d] : [];
     });
 
+  /** Shows what is held, with the changes made here on top. */
+  const show = () => {
+    snapshot = { ...held, saved: held.byId };
+    if (held.nodes && underWay.size + leaving.size > 0) {
+      const byId = new Map(held.byId);
+      for (const write of underWay) {
+        const from = byId.get(write.id);
+        if (!from || write.quiet) continue;
+        if (write.from !== from) {
+          write.from = from;
+          write.shown = source.preview?.(from, write.actions);
+        }
+        byId.set(write.id, write.shown ?? from);
+      }
+      for (const id of leaving) byId.delete(id);
+      const nodes = held.nodes.filter((n) => !leaving.has(n.id));
+      snapshot = { ...snapshot, nodes, byId, documents: ordered(nodes, byId) };
+    }
+    for (const listener of listeners) listener();
+  };
+  const publish = (next: Partial<typeof held>) => {
+    held = { ...held, ...next };
+    show();
+  };
+  /** Notes a failed read; what was read before stays. */
+  const failed = (e: unknown) =>
+    publish({ status: held.nodes ? "ready" : "failed", error: say(e) });
+  /** The server answers: a failure noted before is over. */
+  const answered = () => {
+    if (held.nodes && held.error !== undefined) publish({ error: undefined });
+  };
+
   /** The held drive document, if it has come further than `drive`. */
   const newest = (drive: PHDocument) =>
-    snapshot.drive && progress(drive) < progress(snapshot.drive)
-      ? snapshot.drive
-      : drive;
+    held.drive && progress(drive) < progress(held.drive) ? held.drive : drive;
 
   /**
-   * Takes a tree in; reads the records it lists that are not held (all when
-   * `fresh`). Reading takes a while, so what a write or an event brought in
-   * meanwhile is kept where it is newer.
+   * Takes a tree in, and reads the records it lists that are not held. Reading
+   * takes a while, so what a write or an event brought in meanwhile is kept
+   * where it is newer.
    */
-  async function takeTree(read: PHDocument, fresh: boolean) {
-    if (!fresh && newest(read) !== read) return;
-    const before = snapshot.byId;
-    const asked = fileIds(treeOf(newest(read)));
-    const wanted = fresh ? asked : asked.filter((id) => !before.has(id));
+  async function takeTree(read: PHDocument) {
+    if (newest(read) !== read) return;
+    const wanted = fileIds(treeOf(read)).filter((id) => !held.byId.has(id));
     const fetched = wanted.length > 0 ? await source.getMany(wanted) : [];
     const drive = newest(read);
+    // Nothing new: nobody has to draw again.
+    const same = held.drive && progress(drive) === progress(held.drive);
+    if (same && fetched.length === 0) return;
     const nodes = treeOf(drive);
-    const ids = fileIds(nodes);
-    const listed = new Set(ids);
-    const byId = new Map<string, PHDocument>();
-    for (const id of ids) {
-      const held = snapshot.byId.get(id);
-      if (held) byId.set(id, held);
-    }
+    const listed = new Set(fileIds(nodes));
+    const byId = new Map([...held.byId].filter(([id]) => listed.has(id)));
     for (const d of fetched) {
       const { id } = d.header;
-      if (!listed.has(id)) continue;
-      const held = byId.get(id);
-      const untouched = held === before.get(id);
-      if (!held || (fresh && untouched) || progress(d) >= progress(held))
+      const before = byId.get(id);
+      if (listed.has(id) && (!before || progress(d) >= progress(before)))
         byId.set(id, d);
     }
     publish({
@@ -157,18 +253,53 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     });
   }
 
-  /** Re-reads the tree and every record; one read at a time, a call during one runs after it. */
+  /** Takes records in, newer than held; ignores documents not in this drive. */
+  function takeRecords(documents: readonly PHDocument[]) {
+    const nodes = held.nodes;
+    if (!nodes) return;
+    const listed = new Set(fileIds(nodes));
+    let byId: Map<string, PHDocument> | undefined;
+    for (const d of documents) {
+      const id = d.header.id;
+      if (!listed.has(id)) continue;
+      const before = held.byId.get(id);
+      if (before && progress(d) < progress(before)) continue;
+      byId ??= new Map(held.byId);
+      byId.set(id, d);
+    }
+    if (byId) publish({ byId, documents: ordered(nodes, byId) });
+  }
+
+  function dropRecords(ids: ReadonlySet<string>) {
+    const nodes = held.nodes;
+    if (!nodes || ![...ids].some((id) => held.byId.has(id))) return;
+    const byId = new Map([...held.byId].filter(([id]) => !ids.has(id)));
+    publish({ byId, documents: ordered(nodes, byId) });
+  }
+
+  /** Reads everything the first time; later only what is newer on the server. */
+  async function read(): Promise<void> {
+    const before = [...held.byId.keys()];
+    await takeTree(await source.getDrive());
+    if (before.length > 0) {
+      const there = await source.revisions(before);
+      const newer = before.filter((id) => {
+        const revisions = there.get(id);
+        return revisions && isNewer(revisions, held.byId.get(id));
+      });
+      if (newer.length > 0) takeRecords(await source.getMany(newer));
+    }
+    answered();
+  }
+
+  /** Brings the copy up to date; one read at a time, a call during one runs after it. */
   function refresh(): Promise<void> {
     if (reading) {
       again = true;
       return reading;
     }
-    reading = source
-      .getDrive()
-      .then((drive) => takeTree(drive, true))
-      .catch((e: unknown) =>
-        publish({ status: snapshot.nodes ? "ready" : "failed", error: say(e) }),
-      )
+    reading = read()
+      .catch(failed)
       .finally(() => {
         reading = undefined;
         if (again) {
@@ -181,55 +312,105 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
 
   /** Re-reads the tree only, and the records it lists that are not held yet. */
   async function syncTree(): Promise<void> {
-    await takeTree(await source.getDrive(), false);
+    await takeTree(await source.getDrive());
   }
 
-  /** Takes records in, newer than held; ignores documents not in this drive. */
-  function takeRecords(documents: readonly PHDocument[]) {
-    const nodes = snapshot.nodes;
-    if (!nodes) return;
-    const listed = new Set(fileIds(nodes));
-    let byId: Map<string, PHDocument> | undefined;
-    for (const d of documents) {
-      const id = d.header.id;
-      if (!listed.has(id)) continue;
-      const held = snapshot.byId.get(id);
-      if (held && progress(d) < progress(held)) continue;
-      byId ??= new Map(snapshot.byId);
-      byId.set(id, d);
+  const announced = new Set<string>();
+  let treeAnnounced = false;
+  let gathering: Promise<void> | undefined;
+
+  async function readAnnounced(): Promise<void> {
+    while (treeAnnounced || announced.size > 0) {
+      await new Promise((done) => setTimeout(done, gatherMs));
+      const ids = [...announced];
+      const tree = treeAnnounced;
+      announced.clear();
+      treeAnnounced = false;
+      if (tree) await syncTree();
+      if (ids.length > 0) takeRecords(await source.getMany(ids));
+      answered();
     }
-    if (byId) publish({ byId, documents: ordered(nodes, byId) });
   }
 
-  /** Applies a change the server announced. */
+  /** Applies a change the server announced; several close together are read as one. */
   function change(event: DriveChange): Promise<void> {
-    const tree = event.documents.find((d) => d.header.id === driveId);
-    const records = event.documents.filter((d) => d.header.id !== driveId);
-    if (event.type === "DELETED") {
-      const gone = new Set(records.map((d) => d.header.id));
-      const nodes = snapshot.nodes;
-      if (nodes && records.some((d) => snapshot.byId.has(d.header.id))) {
-        const byId = new Map(
-          [...snapshot.byId].filter(([id]) => !gone.has(id)),
-        );
-        publish({ byId, documents: ordered(nodes, byId) });
+    const type = event.type.toUpperCase();
+    if (type === "DELETED") {
+      const gone = new Set(event.documents.map((d) => d.id));
+      if (event.childId) gone.add(event.childId);
+      for (const id of gone) announced.delete(id);
+      dropRecords(gone);
+    } else {
+      const listed = new Set(fileIds(held.nodes ?? []));
+      for (const { id, revision } of event.documents) {
+        if (id === driveId) treeAnnounced ||= isNewer(revision, held.drive);
+        else if (listed.has(id) && isNewer(revision, held.byId.get(id)))
+          announced.add(id);
       }
-    } else takeRecords(records);
-    if (tree)
-      return takeTree(tree, false).catch((e: unknown) =>
-        publish({ error: say(e) }),
-      );
-    if (event.parentId === driveId)
-      return syncTree().catch((e: unknown) => publish({ error: say(e) }));
-    return Promise.resolve();
+    }
+    const isHeld = type === "CHILD_ADDED" && held.byId.has(event.childId ?? "");
+    if (event.parentId === driveId && !isHeld) treeAnnounced = true;
+    if (!treeAnnounced && announced.size === 0) return Promise.resolve();
+    gathering ??= readAnnounced()
+      .catch(failed)
+      .finally(() => {
+        gathering = undefined;
+      });
+    return gathering;
   }
 
-  /** Writes to a document on the server and takes the result in at once. */
-  async function write(id: string, actions: readonly Action[]) {
-    const document = await source.execute(id, actions);
-    if (id === driveId) await takeTree(document, false);
-    else takeRecords([document]);
-    return { document, rejected: rejectedActions(document, actions) };
+  /**
+   * Writes to a document on the server. The change shows at once; the answer
+   * of the server then takes its place, and a refusal takes it away again.
+   * The same change sent twice in one go is one write. When quiet, whoever
+   * sends it shows it already, and the page waits for the answer.
+   */
+  function write(
+    id: string,
+    actions: readonly Action[],
+    quiet = false,
+  ): Promise<Written> {
+    const says = saying(held.byId.get(id), actions);
+    for (const other of underWay)
+      if (other.id === id && other.says === says) return other.answer;
+    const send = async (): Promise<Written> => {
+      try {
+        const document = await source.execute(id, actions);
+        underWay.delete(mine);
+        if (id === driveId) await takeTree(document);
+        else takeRecords([document]);
+        return { document, rejected: rejectedActions(document, actions) };
+      } finally {
+        underWay.delete(mine);
+        show();
+      }
+    };
+    const mine: UnderWay = {
+      id,
+      actions,
+      says,
+      quiet,
+      answer: Promise.resolve().then(send),
+    };
+    underWay.add(mine);
+    show();
+    return mine.answer;
+  }
+
+  /** Takes a record off the lists at once; it comes back when the server refuses. */
+  async function remove(id: string, onServer: () => Promise<unknown>) {
+    if (leaving.has(id)) return;
+    leaving.add(id);
+    show();
+    try {
+      await onServer();
+      dropRecords(new Set([id]));
+      // It is deleted; a tree that cannot be read now is read later.
+      await syncTree().catch(failed);
+    } finally {
+      leaving.delete(id);
+      show();
+    }
   }
 
   return {
@@ -237,11 +418,8 @@ export function createLiveDrive(driveId: string, source: DriveSource) {
     syncTree,
     change,
     write,
-    /** Whether a document belongs to this drive (the drive itself or one of its records). */
-    holds: (id: string) =>
-      id === driveId ||
-      snapshot.byId.has(id) ||
-      fileIds(snapshot.nodes ?? []).includes(id),
+    isWriting: (id: string) => [...underWay].some((w) => w.id === id),
+    remove,
     getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => {
       listeners.add(listener);

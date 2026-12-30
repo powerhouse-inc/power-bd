@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useTyped } from "./useTyped.js";
 
 /**
  * An input in a property row (`.pb-props`): saves where it is edited, on
- * leaving it or on Enter; Escape puts the saved value back. The row's key is
- * its label, so the input is named by `label` for screen readers.
+ * leaving it or on Enter; Escape puts the saved value back. What is refused
+ * stays in the input. The key of the row is its label, so the input is named
+ * by `label` for screen readers.
  */
 export function PropInput({
   label,
@@ -15,16 +16,18 @@ export function PropInput({
 }: {
   label: string;
   value: string;
-  onCommit: (value: string) => void;
+  /** Gives back "" when it does not take an empty value. */
+  onCommit: (value: string) => unknown;
   placeholder?: string;
   className?: string;
   type?: "email" | "tel" | "url";
 }) {
-  const [edited, setEdited] = useState<string>();
-  const draft = edited ?? value;
+  const typed = useTyped(value);
   const commit = () => {
-    if (draft.trim() !== value) onCommit(draft.trim());
-    setEdited(undefined);
+    const text = typed.draft.trim();
+    if (text === value) return typed.reset();
+    typed.sent(text);
+    if (onCommit(text) === "") typed.reset();
   };
   return (
     <input
@@ -32,12 +35,12 @@ export function PropInput({
       type={type}
       aria-label={label}
       placeholder={placeholder}
-      value={draft}
-      onChange={(e) => setEdited(e.target.value)}
+      value={typed.draft}
+      onChange={(e) => typed.type(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") setEdited(undefined);
+        if (e.key === "Escape") typed.reset();
       }}
     />
   );

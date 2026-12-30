@@ -269,12 +269,14 @@ export function OverviewBoard({
         ? reminderAction(reason ?? "", remindOn, card?.kind === "lead" ? card.owner : null)
         : null;
     dispatchTo(moveAction(option, reason), entry.id, refuse)
-      .then(() => (!refused && follow ? dispatchTo(follow, entry.id, refuse) : undefined))
-      .catch((e: unknown) => refuse(e instanceof Error ? [e] : []))
-      .finally(() => {
-        setBusy(false);
+      .then(() => {
+        // Refused: the question stays, with the reason that was typed.
+        if (refused) return;
         setAsk(null);
-      });
+        return follow ? dispatchTo(follow, entry.id, refuse) : undefined;
+      })
+      .catch((e: unknown) => refuse(e instanceof Error ? [e] : []))
+      .finally(() => setBusy(false));
   };
 
   /** Puts a card on a stage: sets the one status at once, or asks first. */

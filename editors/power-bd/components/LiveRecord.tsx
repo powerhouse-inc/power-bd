@@ -1,3 +1,4 @@
+import { EditorDocumentProvider } from "@powerhousedao/reactor-browser";
 import { isBdSettingsDocument, type BdSettingsAction } from "document-models/bd-settings";
 import { isContactDocument, type ContactAction } from "document-models/contact";
 import { isDecisionDocument, type DecisionAction } from "document-models/decision";
@@ -35,11 +36,24 @@ export function isLiveRecord(document: PHDocument): boolean {
 }
 
 /**
- * A shared drive's record, opened from the app's live copy with the same
- * editor Connect would mount, writing to the drive's server. It does not wait
- * for Connect's copy of the drive to hold the record.
+ * The record of a shared drive, opened from the live copy of the app with the
+ * same editor Connect would mount, writing to the server of the drive. It does
+ * not wait for Connect to hold the record; the toolbar of Connect is handed
+ * this document as well, or it would load the same one a second time.
  */
 export function LiveRecord({ document }: { document: PHDocument }) {
+  const write = useDriveWrite();
+  return (
+    <EditorDocumentProvider
+      document={document}
+      dispatch={write.dispatcher(document.header.id)}
+    >
+      <RecordEditor document={document} />
+    </EditorDocumentProvider>
+  );
+}
+
+function RecordEditor({ document }: { document: PHDocument }) {
   const write = useDriveWrite();
   const id = document.header.id;
   if (isLeadDocument(document)) return <LeadEditor document={document} dispatch={write.dispatcher<LeadAction>(id)} />;

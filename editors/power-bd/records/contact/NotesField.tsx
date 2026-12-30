@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useTyped } from "../../components/shared/useTyped.js";
 
 export function NotesField({
   value,
@@ -7,18 +7,19 @@ export function NotesField({
   value: string;
   onCommit: (v: string) => void;
 }) {
-  const [edited, setEdited] = useState<string>();
+  const typed = useTyped(value);
   return (
     <textarea
       className="pb-textarea pb-textarea--short"
       rows={2}
       aria-label="Notes"
       placeholder="What the team should know about them"
-      value={edited ?? value}
-      onChange={(e) => setEdited(e.target.value)}
+      value={typed.draft}
+      onChange={(e) => typed.type(e.target.value)}
       onBlur={() => {
-        if (edited !== undefined && edited !== value) onCommit(edited);
-        setEdited(undefined);
+        if (typed.draft === value) return typed.reset();
+        typed.sent(typed.draft);
+        onCommit(typed.draft);
       }}
     />
   );
