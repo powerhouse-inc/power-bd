@@ -27,11 +27,16 @@ export type SharedDeps = {
   getMany?: (
     ids: readonly string[],
   ) => Promise<readonly (ServedDocument | null | undefined)[]>;
-  /**
-   * The documents the server says lie in a drive. The drive's own list is
-   * written by its members, who could name a record of somebody else's space.
-   */
-  childrenOf?: (driveId: string) => Promise<ReadonlySet<string>>;
+} & (DrivePlaces | { [K in keyof DrivePlaces]?: undefined });
+
+/**
+ * What the server says lies in a drive. The drive's own list is written by its
+ * members, who could name a record of somebody else's space.
+ */
+type DrivePlaces = {
+  isChildOf: (driveId: string, id: string) => Promise<boolean>;
+  /** Every document of the drive at once. The server opens each one for it. */
+  childrenOf: (driveId: string) => Promise<ReadonlySet<string>>;
 };
 
 /** What a link may be asked for: the page, the record as Markdown, or the Markdown with the lines an AI needs first. */
@@ -111,24 +116,31 @@ export async function answerShared(
     name?: string | null;
     nodes?: DriveNode[];
   };
-  let children: ReadonlySet<string> | undefined;
-  try {
-    children = await deps.childrenOf?.(drive.header.id);
-  } catch {
-    return GONE();
-  }
+  // Only what the drive lists: each one used is also checked with the server.
   const files = new Map(
     (driveState.nodes ?? [])
-      .filter((n) => n.kind === "file" && (children?.has(n.id) ?? true))
+      .filter((n) => n.kind === "file")
       .map((n) => [n.id, n]),
   );
+  const isOwn = async (id: string): Promise<boolean> =>
+    (await deps.isChildOf?.(drive.header.id, id)) ?? true;
 
-  const settingsNode = [...files.values()].find(
-    (n) => n.documentType === "powerbd/settings",
-  );
-  const settingsDoc = settingsNode
-    ? await read(deps, settingsNode.id)
-    : undefined;
+  let settingsDoc: ServedDocument | undefined;
+  for (const node of files.values()) {
+    if (node.documentType !== "powerbd/settings") continue;
+    try {
+      const [own, doc] = await Promise.all([
+        isOwn(node.id),
+        read(deps, node.id),
+      ]);
+      if (!own) continue;
+      settingsDoc = doc;
+      break;
+    } catch {
+      // Not on to other settings: these may be the ones where the link was stopped.
+      return GONE();
+    }
+  }
   if (settingsDoc?.header.documentType !== "powerbd/settings") return GONE();
   const settings = (settingsDoc.state.global ?? {}) as Partial<BdSettingsState>;
 
@@ -156,12 +168,23 @@ export async function answerShared(
   // The reports are worked out from the leads of the drive the link names, and of no other.
   if (share.documentType === REPORTS_TYPE) {
     if (share.documentId !== driveId) return GONE();
-    const leadIds = [...files.values()]
-      .filter((n) => n.documentType === "powerbd/lead")
-      .map((n) => n.id);
-    const leads = (await readMany(deps, leadIds)).filter(
+    let children: ReadonlySet<string> | undefined;
+    try {
+      children = await deps.childrenOf?.(drive.header.id);
+    } catch {
+      return GONE();
+    }
+    const leadIds = new Set(
+      [...files.values()]
+        .filter(
+          (n) =>
+            n.documentType === "powerbd/lead" && (children?.has(n.id) ?? true),
+        )
+        .map((n) => n.id),
+    );
+    const leads = (await readMany(deps, [...leadIds])).filter(
       (lead) =>
-        files.has(lead.header.id) &&
+        leadIds.has(lead.header.id) &&
         lead.header.documentType === "powerbd/lead",
     );
     const changed = leads
@@ -189,21 +212,43 @@ export async function answerShared(
   }
 
   if (!files.has(share.documentId)) return GONE();
-  const record = await read(deps, share.documentId);
-  if (!record || record.header.documentType !== share.documentType)
+  const [own, record] = await Promise.all([
+    isOwn(share.documentId).catch(() => false),
+    read(deps, share.documentId),
+  ]);
+  if (!own || !record || record.header.documentType !== share.documentType)
     return GONE();
 
   // The names the page needs come from records of the same drive only; two rounds, for a lead's organisation.
   const records = new Map<string, Peer>();
+  const asked = new Set<string>();
+  const ownOf = async (ids: readonly string[]): Promise<Set<string>> => {
+    // One check takes the server about 6 queries; the whole list 4, and 2 for each of its records.
+    const all =
+      6 * ids.length < 4 + 2 * files.size
+        ? undefined
+        : await deps
+            .childrenOf?.(drive.header.id)
+            .catch(() => new Set<string>());
+    const own = await Promise.all(
+      ids.map((id) => all?.has(id) ?? isOwn(id).catch(() => false)),
+    );
+    return new Set(ids.filter((_, i) => own[i]));
+  };
   for (let round = 0; round < 2; round++) {
     const wanted = neededRecords(
       share.documentType,
       record.state.global,
       records,
-    ).filter((id) => files.has(id) && !records.has(id));
+    ).filter((id) => files.has(id) && !asked.has(id));
     if (wanted.length === 0) break;
-    for (const peer of await readMany(deps, wanted))
-      if (files.has(peer.header.id))
+    for (const id of wanted) asked.add(id);
+    const [own, peers] = await Promise.all([
+      ownOf(wanted),
+      readMany(deps, wanted),
+    ]);
+    for (const peer of peers)
+      if (own.has(peer.header.id))
         records.set(peer.header.id, {
           documentType: peer.header.documentType,
           state: peer.state.global,
