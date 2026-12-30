@@ -63,6 +63,11 @@ const GONE = (): SharedAnswer => ({
   contentType: HTML,
 });
 const SECRET = /^[A-Za-z0-9_-]{32,128}$/;
+/**
+ * Each check loads the drive's whole list. A record is about 20 times the size
+ * of its line there, so more checks than this load more than all the records do.
+ */
+const MOST_CHECKS = 20;
 
 async function read(
   deps: SharedDeps,
@@ -218,6 +223,8 @@ export async function answerShared(
   ]);
   if (!own || !record || record.header.documentType !== share.documentType)
     return GONE();
+  // A record whose own rules keep the server out comes without its content.
+  if (!record.state.global) return GONE();
 
   // The names the page needs come from records of the same drive only; two rounds, for a lead's organisation.
   const records = new Map<string, Peer>();
@@ -225,7 +232,7 @@ export async function answerShared(
   const ownOf = async (ids: readonly string[]): Promise<Set<string>> => {
     // One check takes the server about 6 queries; the whole list 4, and 2 for each of its records.
     const all =
-      6 * ids.length < 4 + 2 * files.size
+      ids.length <= MOST_CHECKS && 6 * ids.length < 4 + 2 * files.size
         ? undefined
         : await deps
             .childrenOf?.(drive.header.id)
@@ -248,7 +255,7 @@ export async function answerShared(
       readMany(deps, wanted),
     ]);
     for (const peer of peers)
-      if (own.has(peer.header.id))
+      if (own.has(peer.header.id) && peer.state.global)
         records.set(peer.header.id, {
           documentType: peer.header.documentType,
           state: peer.state.global,

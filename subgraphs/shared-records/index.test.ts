@@ -138,6 +138,8 @@ async function server() {
       );
       return { status, opened: opened.length };
     },
+    /** How often the last view opened the drive, with its list of all 200. */
+    drives: () => opened.filter((id) => id === "drive").length,
   };
 }
 
@@ -147,6 +149,31 @@ describe("a view of a shared link", () => {
     // Before: 203 for the page and 202 for a wrong secret.
     expect(await s.view()).toEqual({ status: 200, opened: 5 });
     expect(await s.view(WRONG)).toEqual({ status: 404, opened: 3 });
+  });
+
+  it("does not open the drive again for each of the many names of a market", async () => {
+    const s = await server();
+    s.share.documentType = "powerbd/market";
+    const naming = async (count: number) => {
+      const organisationIds = Array.from(
+        { length: count },
+        (_, i) => `lead-${i + 2}`,
+      );
+      s.docs.set("dec", {
+        type: "powerbd/market",
+        global: {
+          players: [],
+          publishedFigures: [],
+          segments: [{ id: "g", name: "Funds", organisationIds }],
+        },
+      });
+      expect((await s.view()).status).toBe(200);
+      return s.drives();
+    };
+    // The drive itself, the settings and the market, then one for each name checked alone.
+    expect(await naming(20)).toBe(23);
+    // Before: 63.
+    expect(await naming(60)).toBe(3);
   });
 
   it("closes at once when the record leaves the drive or the link is stopped", async () => {

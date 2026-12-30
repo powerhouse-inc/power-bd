@@ -2404,6 +2404,68 @@ describe("answering a link", () => {
     expect(without.html).not.toContain("Pellow Labs AG");
   });
 
+  it("treats a record the server may not read as gone, and leaves out its name", async () => {
+    const closed = (id: string, kind: string): ServedDocument => ({
+      header: { id, documentType: `powerbd/${kind}` },
+      state: {},
+    });
+    const open = async (kind: string, docs: Record<string, ServedDocument>) => {
+      const w = await world({
+        shares: (h) => [
+          share({
+            secretHash: h,
+            documentId: "x",
+            documentType: `powerbd/${kind}`,
+          }),
+        ],
+        nodes: [
+          file("settings", "settings"),
+          file("x", kind),
+          file("lead", "lead"),
+          file("dec", "decision"),
+        ],
+        docs,
+      });
+      return answerShared(
+        { ...w.deps, ...places(["settings", "x", "lead", "dec"]) },
+        "drive",
+        SECRET,
+        NOW,
+      );
+    };
+    for (const kind of [
+      "opportunity",
+      "lead",
+      "contact",
+      "proposal",
+      "market",
+      "decision",
+      "investor-list",
+      "playbook",
+    ])
+      expect(await open(kind, { x: closed("x", kind) }), kind).toEqual(gone);
+
+    const proposal = await open("proposal", {
+      x: doc("x", "proposal", {
+        ...proposalUtils.createDocument().state.global,
+        title: "Pilot",
+        leadId: "lead",
+      }),
+      lead: closed("lead", "lead"),
+    });
+    expect(proposal.status).toBe(200);
+    expect(proposal.html).toContain("the client");
+    const opportunity = await open("opportunity", {
+      x: doc("x", "opportunity", {
+        ...opportunityState,
+        blocked: { text: "Held up", decisionId: "dec" },
+      }),
+      dec: closed("dec", "decision"),
+    });
+    expect(opportunity.status).toBe(200);
+    expect(opportunity.html).toContain("Waits on: A company decision");
+  });
+
   it("reads no record and never lists the drive for a link that is not open", async () => {
     const wrong = secretFrom(new Uint8Array(32).fill(9));
     for (const [over, secret] of [
