@@ -414,8 +414,8 @@ function writesFor(
     rename: async (documentId, name) => {
       if (!writable) return;
       if (backend?.kind === "server") {
-        await renameOnServer(backend.base, backend.driveId, documentId, name);
-        await backend.live.syncTree();
+        const { base, live, driveId } = backend;
+        await renameOnServer(base, live, driveId, documentId, name);
         return;
       }
       const driveId = backend?.driveId ?? selectedDriveId;

@@ -5,7 +5,7 @@ import {
   ambientRenownTokenProvider,
   baseDocumentModels,
 } from "@powerhousedao/reactor-browser";
-import { addFolder, moveNode, setDriveIcon, updateNode } from "@powerhousedao/shared/document-drive";
+import { addFolder, setDriveIcon, updateNode } from "@powerhousedao/shared/document-drive";
 import { generateId, setName, type Action, type PHDocument } from "document-model";
 import type { DriveSource, LiveDrive } from "../kit/live-drive/live-drive.js";
 import { isNoAnswer } from "../kit/live-drive/plain-error.js";
@@ -50,22 +50,18 @@ export async function deleteOnServer(base: string, documentId: string): Promise<
   await serverClient(base).deleteDocument(documentId);
 }
 
-/** Creates a document in the drive on its server, in `folderId` (top level when absent); returns its id. */
+/** Creates a document at the top level of the drive on its server; returns its id. */
 export async function createOnServer(
   base: string,
   driveId: string,
   name: string,
   documentType: string,
-  folderId?: string,
 ): Promise<string> {
   const client = serverClient(base);
   const document = await client.newDocument(documentType, { parentIdentifier: driveId });
   document.header.name = name;
   const created = await client.create(document, driveId);
-  const id = created.header.id;
-  if (folderId)
-    await client.execute(driveId, "main", [moveNode({ srcFolder: id, targetParentFolder: folderId })]);
-  return id;
+  return created.header.id;
 }
 
 /** Adds folders at the drive's top level on its server, in one change. */
@@ -148,10 +144,15 @@ export function serverDriveSource(base: string, driveId: string): DriveSource {
 }
 
 /** Renames a record and its entry in the drive, on the server, as Connect's `renameDriveNode` does. */
-export async function renameOnServer(base: string, driveId: string, id: string, name: string): Promise<void> {
-  const client = serverClient(base);
-  await client.execute(id, "main", [setName({ name })]);
-  await client.execute(driveId, "main", [updateNode({ id, name })]);
+export async function renameOnServer(
+  base: string,
+  live: LiveDrive,
+  driveId: string,
+  id: string,
+  name: string,
+): Promise<void> {
+  await serverClient(base).execute(id, "main", [setName({ name })]);
+  await live.write(driveId, [updateNode({ id, name })]);
 }
 
 /**
