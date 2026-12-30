@@ -1,4 +1,5 @@
 import { addDocument } from "@powerhousedao/reactor-browser";
+import { moveNode } from "@powerhousedao/shared/document-drive";
 import { useState } from "react";
 import { topFolderId, type FolderName } from "../../kit/drive-plan.js";
 import { VIEW_ONLY } from "../../kit/access/access.js";
@@ -45,9 +46,12 @@ export function useCreateRecord(
       const parent = topFolderId(nodes, folder);
       let id: string;
       if (backend?.kind === "server") {
-        id = await createOnServer(backend.base, driveId, name, documentType, parent);
+        const { base, live } = backend;
+        id = await createOnServer(base, driveId, name, documentType);
+        if (parent)
+          await live.write(driveId, [moveNode({ srcFolder: id, targetParentFolder: parent })]);
         // The record exists now: a list that cannot be read is no reason to make it twice.
-        await backend.live.syncTree().catch(() => backend.live.refresh());
+        if (!live.getSnapshot().byId.has(id)) await live.syncTree().catch(() => live.refresh());
       } else {
         id = (await addDocument(driveId, name, documentType, parent)).id;
       }

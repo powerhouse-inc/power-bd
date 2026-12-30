@@ -13,6 +13,9 @@ const { asked, server, connectNodes } = vi.hoisted(() => ({
   server: {} as {
     records: Map<string, unknown>;
     execute: (id: string, actions: unknown[]) => Promise<unknown>;
+    create: (id: string) => void;
+    /** How many of the next reads of records find no connection. */
+    unreadable: number;
   },
   connectNodes: vi.fn(),
 }));
@@ -26,7 +29,17 @@ vi.mock("@powerhousedao/reactor-browser", async (importOriginal) => ({
     getMany(ids: string[]) {
       // The client sends one request for each 50.
       for (let i = 0; i < ids.length; i += 50) asked.push("getMany");
+      if (server.unreadable-- > 0)
+        return Promise.reject(new TypeError("Failed to fetch"));
       return Promise.resolve(ids.map((id) => server.records.get(id)));
+    }
+    newDocument(documentType: string) {
+      return Promise.resolve({ header: { id: "new", documentType } });
+    }
+    create(document: { header: { id: string } }) {
+      asked.push("create");
+      server.create(document.header.id);
+      return Promise.resolve(document);
     }
     execute(id: string, _branch: string, list: unknown[]) {
       asked.push("execute");
@@ -36,6 +49,7 @@ vi.mock("@powerhousedao/reactor-browser", async (importOriginal) => ({
   useDriveNodes: connectNodes,
   useDriveById: (id: string) => [server.records.get(id)],
   useSelectedDriveId: () => "office",
+  useSetSelectedNode: () => () => undefined,
   useSwitchboards: () => ({
     locate: () => Promise.resolve({ base: "https://sb.example.org" }),
   }),
@@ -110,6 +124,7 @@ beforeEach(async () => {
   vi.resetModules();
   data = await import("./driveData.js");
   asked.length = 0;
+  server.unreadable = 0;
   connectNodes.mockReset();
   server.records = new Map<string, unknown>([
     ["office", drive(["a"])],
@@ -180,4 +195,115 @@ it("sends the change of a double click once", async () => {
   expect(asked.filter((a) => a === "execute")).toHaveLength(1);
   refuse(new Error("no"));
   await done;
+});
+
+type Entry = { id: string; name: string; kind: string; parentFolder: unknown };
+/** The drive on a server that applies what is sent to it. */
+function officeWith(folders: string[]) {
+  let revision = 1;
+  let nodes: Entry[] = [
+    ...drive(["a"]).state.global.nodes,
+    ...folders.map((name) => ({
+      id: name + " folder",
+      name,
+      kind: "folder",
+      parentFolder: null,
+    })),
+  ];
+  const keep = (next: Entry[]) => {
+    nodes = next;
+    const { header } = drive([]);
+    const office = {
+      header: { ...header, revision: { global: ++revision } },
+      state: { global: { nodes } },
+    };
+    server.records.set("office", office);
+    return office;
+  };
+  keep(nodes);
+  server.create = (id) => {
+    server.records.set(id, leadNamed(id, "New lead"));
+    const entry = { ...drive([id]).state.global.nodes[0], name: "New lead" };
+    keep([...nodes, entry]);
+  };
+  server.execute = (id, list) => {
+    const [{ type, input }] = list as {
+      type: string;
+      input: Record<string, string>;
+    }[];
+    if (id !== "office") return Promise.resolve(server.records.get(id));
+    return Promise.resolve(
+      keep(
+        nodes.map((n) => {
+          if (type === "MOVE_NODE" && n.id === input.srcFolder)
+            return { ...n, parentFolder: input.targetParentFolder };
+          if (type === "UPDATE_NODE" && n.id === input.id)
+            return { ...n, name: input.name };
+          return n;
+        }),
+      ),
+    );
+  };
+}
+let create: (
+  name: string,
+  options: { open?: boolean },
+) => Promise<string | undefined>;
+let live: import("../../kit/live-drive/live-drive.js").LiveDrive;
+/** The app as a person has it open, with everything asked so far forgotten. */
+async function openOffice(folders: string[]) {
+  officeWith(folders);
+  const { useCreateRecord } = await import("../shared/useCreateRecord.js");
+  function Page() {
+    data.useDriveDocuments(); // Waits until the drive is read.
+    write = data.useDriveWrite();
+    const backend = data.useDriveBackend();
+    if (backend?.kind === "server") live = backend.live;
+    ({ create } = useCreateRecord("office", "Leads", "powerbd/lead", "failed"));
+    return <List />;
+  }
+  await html(<Page />);
+  asked.length = 0;
+}
+const entry = (id: string) =>
+  live.getSnapshot().nodes?.find((n) => n.id === id);
+
+it("a new record is in its folder at once, without reading the drive again", async () => {
+  await openOffice(["Leads"]);
+  expect(await create("New lead", { open: false })).toBe("new");
+  expect(asked).toEqual(["create", "execute", "getMany"]);
+  expect(entry("new")?.parentFolder).toBe("Leads folder");
+  expect(live.getSnapshot().byId.has("new")).toBe(true);
+});
+
+it("a new record without a folder to go into is listed all the same", async () => {
+  await openOffice([]);
+  expect(await create("New lead", { open: false })).toBe("new");
+  expect(asked).toEqual(["create", "get", "getMany"]);
+  expect(live.getSnapshot().byId.has("new")).toBe(true);
+});
+
+it("a new record is made once, though it can't be read right after", async () => {
+  await openOffice(["Leads"]);
+  server.unreadable = 1;
+  expect(await create("New lead", { open: false })).toBe("new");
+  expect(asked.filter((a) => a === "create")).toHaveLength(1);
+  expect(live.getSnapshot().byId.has("new")).toBe(true);
+});
+
+it("a new name shows in the list without reading the drive again", async () => {
+  await openOffice([]);
+  await write.rename("a", "Acme GmbH");
+  expect(asked).toEqual(["execute", "execute"]);
+  expect(entry("a")?.name).toBe("Acme GmbH");
+});
+
+it("a new name the drive refuses is told to whoever asked for it", async () => {
+  await openOffice([]);
+  server.execute = (id) =>
+    id === "office"
+      ? Promise.reject(new Error("Forbidden"))
+      : Promise.resolve(server.records.get(id));
+  await expect(write.rename("a", "Acme GmbH")).rejects.toThrow("Forbidden");
+  expect(entry("a")?.name).toBe("a");
 });

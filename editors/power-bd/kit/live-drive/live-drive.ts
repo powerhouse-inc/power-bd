@@ -370,14 +370,16 @@ export function createLiveDrive(
     actions: readonly Action[],
     quiet = false,
   ): Promise<Written> {
-    const says = saying(held.byId.get(id), actions);
+    const before = id === driveId ? held.drive : held.byId.get(id);
+    const says = saying(before, actions);
     for (const other of underWay)
       if (other.id === id && other.says === says) return other.answer;
     const send = async (): Promise<Written> => {
       try {
         const document = await source.execute(id, actions);
         underWay.delete(mine);
-        if (id === driveId) await takeTree(document);
+        // It is written; a record it lists that cannot be read now is read later.
+        if (id === driveId) await takeTree(document).catch(failed);
         else takeRecords([document]);
         return { document, rejected: rejectedActions(document, actions) };
       } finally {
