@@ -362,18 +362,19 @@ export function createLiveDrive(
   /**
    * Writes to a document on the server. The change shows at once; the answer
    * of the server then takes its place, and a refusal takes it away again.
-   * The same change sent twice in one go is one write. When quiet, whoever
-   * sends it shows it already, and the page waits for the answer.
+   * The same change to a record sent twice in one go is one write. When quiet,
+   * whoever sends it shows it already, and the page waits for the answer.
    */
   function write(
     id: string,
     actions: readonly Action[],
     quiet = false,
   ): Promise<Written> {
-    const before = id === driveId ? held.drive : held.byId.get(id);
-    const says = saying(before, actions);
-    for (const other of underWay)
-      if (other.id === id && other.says === says) return other.answer;
+    const says = saying(held.byId.get(id), actions);
+    // The drive gets every write: a name changed to X, Y and back to X must end as X.
+    if (id !== driveId)
+      for (const other of underWay)
+        if (other.id === id && other.says === says) return other.answer;
     const send = async (): Promise<Written> => {
       try {
         const document = await source.execute(id, actions);

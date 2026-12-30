@@ -298,6 +298,32 @@ it("a new name shows in the list without reading the drive again", async () => {
   expect(entry("a")?.name).toBe("Acme GmbH");
 });
 
+it("a name changed and changed back before the server has answered ends as the last one", async () => {
+  await openOffice([]);
+  await Promise.all(["X", "Y", "X"].map((name) => write.rename("a", name)));
+  // Each time the record and its entry in the drive.
+  expect(asked).toEqual(Array(6).fill("execute"));
+  expect(entry("a")?.name).toBe("X");
+});
+
+it("reads the drive once, not twice, when the feed tells of the new record before the server has answered", async () => {
+  await openOffice(["Leads"]);
+  const { execute } = server;
+  let told: Promise<void> | undefined;
+  server.execute = (id, list) => {
+    told = live.change({
+      type: "CHILD_ADDED",
+      documents: [],
+      parentId: "office",
+      childId: "new",
+    });
+    return execute(id, list);
+  };
+  await create("New lead", { open: false });
+  await told;
+  expect(asked).toEqual(["create", "execute", "getMany", "get"]);
+});
+
 it("a new name the drive refuses is told to whoever asked for it", async () => {
   await openOffice([]);
   server.execute = (id) =>
