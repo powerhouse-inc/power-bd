@@ -47,6 +47,17 @@ const unreachable = (failed: string) => `The server could not be reached (${fail
 
 /** Reads the drive itself: allowed, signed out, refused, or unreachable. */
 export async function probeDrive(base: string, driveId: string): Promise<Probe> {
+  // Asking for the document makes the server load the records in the drive too, so
+  // that is left for when the short question doesn't say yes: only it says why.
+  const served = await post(
+    `${base}/graphql`,
+    `query Served($id: String!) { documentServed(idOrSlug: $id) }`,
+    { id: driveId },
+  );
+  if (!("failed" in served)) {
+    const { data } = readAnswer(served.status, served.body) as Answer<{ documentServed?: boolean }>;
+    if (data?.documentServed === true) return { kind: "allowed" };
+  }
   const reply = await post(
     `${base}/graphql`,
     `query Probe($id: String!) { document(idOrSlug: $id) { document { id } } }`,
