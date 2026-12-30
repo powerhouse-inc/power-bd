@@ -356,6 +356,41 @@ describe("a drive's live copy", () => {
     expect(live.getSnapshot().nodes?.map((n) => n.id)).toEqual(["f1", "a"]);
   });
 
+  it("a write to the drive went through, even when a record it lists can't be read now", async () => {
+    const { state, source } = server([file("a")], { a: 1, b: 1 });
+    const live = createLiveDrive("drive", source);
+    await live.refresh();
+    state.drive = doc("drive", 2, { nodes: [file("a"), file("b")] });
+    (source.execute as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      state.drive,
+    );
+    (source.getMany as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+    await live.write("drive", []);
+    expect(live.getSnapshot().error).toBe("offline");
+    await live.refresh();
+    expect(live.getSnapshot().error).toBeUndefined();
+    expect(live.getSnapshot().byId.has("b")).toBe(true);
+  });
+
+  it("gives two records the same name at the same time with two writes", async () => {
+    const { source } = server([file("a"), file("b")], { a: 1, b: 1 });
+    const live = createLiveDrive("drive", source);
+    await live.refresh();
+    const named = (id: string) =>
+      ({
+        type: "UPDATE_NODE",
+        scope: "global",
+        input: { id, name: "Acme" },
+      }) as unknown as Action;
+    await Promise.all([
+      live.write("drive", [named("a")]),
+      live.write("drive", [named("b")]),
+    ]);
+    expect(source.execute).toHaveBeenCalledTimes(2);
+  });
+
   it("re-reads only the tree and the records it newly lists", async () => {
     const { state, source } = server([file("a")], { a: 1, b: 1 });
     const live = createLiveDrive("drive", source);
