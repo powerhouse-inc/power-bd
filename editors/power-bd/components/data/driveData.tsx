@@ -261,7 +261,9 @@ export function useDriveDocuments(): readonly PHDocument[] | undefined {
   const snapshot = useLiveSnapshot(backend);
   const connect = useConnectDocuments(!server);
   if (!server) return connect;
-  if (!snapshot || snapshot.status === "loading") use(server.ready);
+  // Each time, not only while it loads: when the records came between React's
+  // two tries, the second one did without it, and React threw (error 520).
+  use(server.ready);
   return snapshot?.documents;
 }
 
