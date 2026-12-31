@@ -5,24 +5,26 @@ export type Option = { value: string; label: string };
 
 export const newDay = (day: string) => `${day}T00:00:00.000Z`;
 
+/** One for each time zone: making one takes a hundred times as long as using it. */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** "Fri 20 Nov" for a stored day or instant (a whole day is 00:00 UTC). */
-export function fmtDay(value: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(value));
-}
+export const fmtDay = (value: string): string => fmtDayIn(value);
 
 /** "Thu 19 Nov" for an instant, on the day it was in the given time zone. */
 export function fmtDayIn(value: string, timeZone?: string | null): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: timeZone || "UTC",
-  }).format(new Date(value));
+  const zone = timeZone || "UTC";
+  let format = dayFormats.get(zone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: zone,
+    });
+    dayFormats.set(zone, format);
+  }
+  return format.format(new Date(value));
 }
 
 /** "Wed 18 Nov, 15:00 Europe/Berlin" for an instant shown in its own time zone. */
