@@ -84,7 +84,9 @@ export function Frame({
   const button = useRef<HTMLButtonElement>(null);
   const menu = useMemo(() => ({ open: () => setOpen(true), button }), []);
 
-  const root = `pb-root pb-fill-height pb-fill-height--full${phone ? " pb-root--phone" : ""}${stage ? " pb-root--drawer" : ""}`;
+  // No class that comes and goes with the drawer: the browser would go over the
+  // styles of the whole page each time, and hold up the slide.
+  const root = `pb-root pb-fill-height pb-fill-height--full${phone ? " pb-root--phone" : ""}${hasDrawer ? " pb-root--drawer" : ""}`;
   const rail = shape.state === "rail" ? " pb-app--rail" : "";
   const app = `pb-app${hasChat ? " pb-app--chat" : ""}${hasDrawer ? " pb-app--drawer" : rail}`;
   return (
@@ -94,23 +96,25 @@ export function Frame({
         {hasDrawer ? null : sidebar(shape)}
         <MenuContext value={menu}>{children}</MenuContext>
       </div>
-      {stage ? (
-        <PlacesDrawer
-          stage={stage}
-          area={drawer}
-          opener={button}
-          onClose={close}
-        >
-          {sidebar({
-            state: "open",
-            onToggle: close,
-            onPick: (id) => {
-              close();
-              leaveDrawer(() => shape.onPick(id));
-            },
-          })}
-        </PlacesDrawer>
-      ) : null}
+      <div data-app-place="">
+        {stage ? (
+          <PlacesDrawer
+            stage={stage}
+            area={drawer}
+            opener={button}
+            onClose={close}
+          >
+            {sidebar({
+              state: "open",
+              onToggle: close,
+              onPick: (id) => {
+                close();
+                leaveDrawer(() => shape.onPick(id));
+              },
+            })}
+          </PlacesDrawer>
+        ) : null}
+      </div>
       {over}
     </div>
   );
