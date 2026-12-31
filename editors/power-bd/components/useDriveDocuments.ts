@@ -7,6 +7,7 @@ import { isMarketDocument } from "document-models/market";
 import { isOpportunityDocument } from "document-models/opportunity";
 import { isPlaybookDocument } from "document-models/playbook";
 import { isProposalDocument } from "document-models/proposal";
+import type { PHDocument } from "document-model";
 import { useDriveDocuments } from "./data/driveData.js";
 
 /**
@@ -16,22 +17,55 @@ import { useDriveDocuments } from "./data/driveData.js";
  */
 export { useDriveDocuments };
 
+/**
+ * The records of one type. The check reads a whole record against its model,
+ * so each version of a record is checked once, however many views ask, and the
+ * list stays the same one until the records change.
+ */
+function only<D extends PHDocument>(
+  isOne: (document: unknown) => document is D,
+) {
+  const checked = new WeakMap<PHDocument, boolean>();
+  const lists = new WeakMap<readonly PHDocument[], readonly D[]>();
+  const isD = (document: PHDocument): document is D => {
+    let is = checked.get(document);
+    if (is === undefined) checked.set(document, (is = isOne(document)));
+    return is;
+  };
+  return (
+    documents: readonly PHDocument[] | undefined,
+  ): readonly D[] | undefined => {
+    if (!documents) return undefined;
+    let list = lists.get(documents);
+    if (!list) lists.set(documents, (list = documents.filter(isD)));
+    return list;
+  };
+}
+
 // The generated hooks of the same names, on the records above.
+const settings = only(isBdSettingsDocument);
 export const useBdSettingsDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isBdSettingsDocument);
+  settings(useDriveDocuments());
+const contacts = only(isContactDocument);
 export const useContactDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isContactDocument);
+  contacts(useDriveDocuments());
+const decisions = only(isDecisionDocument);
 export const useDecisionDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isDecisionDocument);
+  decisions(useDriveDocuments());
+const investorLists = only(isInvestorListDocument);
 export const useInvestorListDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isInvestorListDocument);
-export const useLeadDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isLeadDocument);
+  investorLists(useDriveDocuments());
+const leads = only(isLeadDocument);
+export const useLeadDocumentsInSelectedDrive = () => leads(useDriveDocuments());
+const markets = only(isMarketDocument);
 export const useMarketDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isMarketDocument);
+  markets(useDriveDocuments());
+const opportunities = only(isOpportunityDocument);
 export const useOpportunityDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isOpportunityDocument);
+  opportunities(useDriveDocuments());
+const playbooks = only(isPlaybookDocument);
 export const usePlaybookDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isPlaybookDocument);
+  playbooks(useDriveDocuments());
+const proposals = only(isProposalDocument);
 export const useProposalDocumentsInSelectedDrive = () =>
-  useDriveDocuments()?.filter(isProposalDocument);
+  proposals(useDriveDocuments());
