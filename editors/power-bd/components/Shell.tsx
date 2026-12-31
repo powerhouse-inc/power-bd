@@ -446,7 +446,7 @@ export function Shell({
 
   // Until the drive's records have loaded, a place is loading, never empty.
   const shown = !ready ? (
-    <PlaceLoading place={current} />
+    <PlaceLoading place={current} failed={problem !== undefined} />
   ) : (
     record ||
     (PlaceView ? (
