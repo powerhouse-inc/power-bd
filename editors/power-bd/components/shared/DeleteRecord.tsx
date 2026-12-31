@@ -7,6 +7,7 @@ import { useGoToPlace } from "../PlaceContext.js";
 import { ErrorLine } from "./ErrorLine.js";
 import { useNow } from "./useNow.js";
 import { useSetSelectedNode } from "./useOpenRecord.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 /** Why a record could not be deleted, for its page when it opens again. */
 const failures = new Map<string, string>();
@@ -50,7 +51,7 @@ export function DeleteRecord({ document }: { document: PHDocument }) {
     setBusyFor(id);
     goToPlace(placeAfterDelete(type));
     void write.remove(id).catch((e: unknown) => {
-      failures.set(id, `It was not deleted: ${e instanceof Error ? e.message : String(e)}`);
+      failures.set(id, plainError(e, "delete this record"));
       openRecord(id);
     });
   };

@@ -13,6 +13,7 @@ import {
   type Standing,
 } from "../../kit/access/access.js";
 import { copyText } from "../../kit/clipboard/clipboard.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 import { initials } from "../../kit/settings/settings.js";
 import { Icon } from "../Icon.js";
 import { askGrants, grantAccess, revokeAccess } from "./accessApi.js";
@@ -73,7 +74,7 @@ export function AccessSection({ team }: { team: readonly Person[] }) {
     const answer = await change();
     setBusy(false);
     if (answer.error) {
-      setProblem(answer.error);
+      setProblem(plainError(answer.error, "change who has access"));
       return;
     }
     setPending(undefined);
@@ -119,7 +120,7 @@ export function AccessSection({ team }: { team: readonly Person[] }) {
       {standing === "off" && (
         <p className="pb-access__note">
           <Icon name="info" />
-          This server doesn't control access, so anyone who can reach it can open the space.
+          This workspace doesn't control access, so anyone who can reach it can open the space.
         </p>
       )}
 

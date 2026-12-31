@@ -19,6 +19,7 @@ import {
   pictureFold,
   type DocPicture,
 } from "../../kit/proposal-render/pictures.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 /**
  * Adds a file in the order the service needs: hash it for its reference, send the
@@ -53,9 +54,7 @@ export function useAttach(
       if (accepted) await upload(pre);
       return accepted;
     } catch (e) {
-      onErrors([
-        e instanceof Error ? e : new Error("The file could not be added."),
-      ]);
+      onErrors([new Error(plainError(e, "add this file"), { cause: e })]);
       return false;
     }
   };

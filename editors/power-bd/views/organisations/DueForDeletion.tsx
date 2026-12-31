@@ -10,6 +10,7 @@ import { fmtDay } from "../../components/shared/relationship/common.js";
 import { peopleDue, type HeldFile } from "../../kit/retention/index.js";
 import { useBdSettingsDocumentsInSelectedDrive, useContactDocumentsInSelectedDrive, useLeadDocumentsInSelectedDrive, useOpportunityDocumentsInSelectedDrive, useProposalDocumentsInSelectedDrive } from "../../components/useDriveDocuments.js";
 import { useDriveWrite } from "../../components/data/driveData.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 const FILE_LABEL: Record<HeldFile, string> = {
   SENT_COPY: "sent copy",
@@ -56,19 +57,19 @@ export function DueForDeletion() {
   };
   const remove = async (key: string, contactId: string, personId: string) => {
     setError(undefined);
-    let failure: Error | undefined;
+    let failure: string | undefined;
     try {
       await dispatchTo(
         actions.removePerson({ id: personId }),
         contactId,
         (errors) => {
-          failure = errors[0];
+          failure = errors[0]?.message ?? "That was not accepted.";
         },
       );
     } catch (e) {
-      failure = e instanceof Error ? e : new Error("That was not accepted.");
+      failure = plainError(e, "delete this person");
     }
-    if (failure) setError({ key, message: failure.message });
+    if (failure) setError({ key, message: failure });
     setConfirming(undefined);
   };
   const rows = due.filter((d) => find(d).person);

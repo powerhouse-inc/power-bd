@@ -42,7 +42,7 @@ export function serverDriveFrom(
     | undefined;
   const nodes = state?.global?.nodes;
   if (!Array.isArray(nodes))
-    return { problem: "The server did not hand over the drive's contents." };
+    return { problem: "The space did not hand over its contents." };
   const icon = state?.global?.icon;
   return {
     drive: {

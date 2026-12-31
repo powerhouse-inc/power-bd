@@ -1150,7 +1150,7 @@ describe("telling what really came of it", () => {
   it("fails when the server didn't take it", async () => {
     await expect(
       change(({ trouble }) => (trouble.refuses = "Change")),
-    ).rejects.toThrow("Power BD's server didn't accept it.");
+    ).rejects.toThrow("Power BD didn't accept it.");
     await expect(
       change(({ trouble }) => (trouble.refuses = "Delete"), "delete_record", {
         record: "call",
@@ -1204,7 +1204,7 @@ describe("telling what really came of it", () => {
       })
       .then(String, String);
     expect(text).toContain(
-      "Only a part was done. The decision “Discount?” was added. The rest wasn't: Power BD's server didn't accept it.",
+      "Only a part was done. The decision “Discount?” was added. The rest wasn't: Power BD didn't accept it.",
     );
   });
 

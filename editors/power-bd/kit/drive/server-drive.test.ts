@@ -49,15 +49,15 @@ describe("serverDriveFrom", () => {
   });
 
   it("says why when signed out", () => {
-    expect(serverDriveFrom(401, null)).toEqual({ problem: "Not signed in, or the session has ended." });
+    expect(serverDriveFrom(401, null)).toEqual({ problem: "You are signed out. Sign in and try again." });
   });
 
   it("refuses an answer without the drive's contents", () => {
     expect(serverDriveFrom(200, { data: { document: null } })).toEqual({
-      problem: "The server did not hand over the drive's contents.",
+      problem: "The space did not hand over its contents.",
     });
     expect(serverDriveFrom(200, reply({ global: {} }))).toEqual({
-      problem: "The server did not hand over the drive's contents.",
+      problem: "The space did not hand over its contents.",
     });
   });
 });

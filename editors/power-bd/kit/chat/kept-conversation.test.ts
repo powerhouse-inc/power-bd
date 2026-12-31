@@ -360,10 +360,10 @@ describe("keptConversations", () => {
     expect(chat.view()).toMatchObject({ messages: [], error: "The agent's tools could not load.", isStreaming: false });
     // A rejection that is not an Error, as a library may give one.
     const notAnError = {
-      then: (_: unknown, reject: (reason: unknown) => void) => reject("plain"),
+      then: (_: unknown, reject: (reason: unknown) => void) => reject("The agent is busy."),
     } as unknown as Promise<TurnAgent>;
     await chat.send("Go", [], () => notAnError);
-    expect(chat.view().error).toBe("plain");
+    expect(chat.view().error).toBe("The agent is busy.");
   });
 
   it("says why when the answer fails", async () => {
@@ -371,7 +371,7 @@ describe("keptConversations", () => {
     const failing: StartTurn = (turn) =>
       agentPlaying([]).start(turn).then((agent) => ({ ...agent, send: () => Promise.reject(new Error("401 from the model")) }));
     await chat.send("Go", [], failing);
-    expect(chat.view()).toMatchObject({ error: "401 from the model", isStreaming: false });
+    expect(chat.view()).toMatchObject({ error: "We couldn't finish the answer. Please sign in again.", isStreaming: false });
   });
 
   it("a conversation cleared while answering does not get the old answer back", async () => {

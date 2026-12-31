@@ -29,6 +29,8 @@ import {
 } from "../../../kit/first-run/index.js";
 import { useContactDocumentsInSelectedDrive } from "../../../components/useDriveDocuments.js";
 import { useDriveWrite } from "../../../components/data/driveData.js";
+import { plainError } from "../../../kit/plain-words/plain-error.js";
+import { plainRefusal } from "../../../kit/plain-words/refusal.js";
 
 type Kind = "lead" | "opportunity";
 type Problems = ReturnType<typeof missingFields> & {
@@ -45,6 +47,7 @@ const WORDS = {
     organisation: "Organisation",
     add: "Add the lead",
     failure: "The lead could not be added.",
+    adding: "add the lead",
   },
   opportunity: {
     pick: "Funding opportunity",
@@ -53,6 +56,7 @@ const WORDS = {
     organisation: "Funder",
     add: "Add the opportunity",
     failure: "The opportunity could not be added.",
+    adding: "add the opportunity",
   },
 } as const;
 
@@ -107,7 +111,7 @@ export function RelationshipStep({ driveId }: { driveId: string }) {
         failed = errors[0]?.message ?? words.failure;
       });
     } catch (e) {
-      failed = e instanceof Error ? e.message : words.failure;
+      failed = plainError(e, words.adding);
     }
     return failed;
   };
@@ -115,7 +119,7 @@ export function RelationshipStep({ driveId }: { driveId: string }) {
   /** Adds the record; anything unexpected shows as the form's message. */
   const add = () => {
     tryAdd().catch((e: unknown) =>
-      setProblems({ form: e instanceof Error ? e.message : words.failure }),
+      setProblems({ form: plainError(e, words.adding) }),
     );
   };
   const tryAdd = async () => {
@@ -149,7 +153,8 @@ export function RelationshipStep({ driveId }: { driveId: string }) {
         leadUtils.createDocument(),
         steps,
       );
-      if (refusal) return setProblems({ form: refusal });
+      if (refusal)
+        return setProblems({ form: plainRefusal(refusal, words.adding) });
       const failed = await fill(steps);
       if (failed) setProblems({ form: failed });
       return;
@@ -171,7 +176,8 @@ export function RelationshipStep({ driveId }: { driveId: string }) {
       steps,
     );
     // The only rule a new opportunity can break here is about its amount.
-    if (refusal) return setProblems({ amount: refusal });
+    if (refusal)
+      return setProblems({ amount: plainRefusal(refusal, words.adding) });
     const failed = await fill(steps);
     if (failed) setProblems({ form: failed });
   };

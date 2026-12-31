@@ -93,12 +93,12 @@ interface GraphQLBody {
   errors?: { message?: string; extensions?: { code?: string } }[];
 }
 
-const UNSAID = "The server refused without saying why.";
+const UNSAID = "Refused without a reason";
 
 /** An HTTP status and GraphQL body, as an answer. */
 export function readAnswer(status: number, body: unknown): Answer {
-  if (status === 401) return { error: "Not signed in, or the session has ended.", forbidden: true };
-  if (status < 200 || status >= 300) return { error: `The server answered HTTP ${status}.` };
+  if (status === 401) return { error: "You are signed out. Sign in and try again.", forbidden: true };
+  if (status < 200 || status >= 300) return { error: `The space answered ${status}.` };
   const json = (body ?? {}) as GraphQLBody;
   const first = json.errors?.[0];
   if (first)
@@ -116,7 +116,7 @@ export type Probe =
 export function probeVerdict(status: number, body: unknown): Probe {
   if (status === 401) return { kind: "anonymous" };
   if (status < 200 || status >= 300)
-    return { kind: "unreachable", detail: `The server answered HTTP ${status}.` };
+    return { kind: "unreachable", detail: `The space answered ${status}.` };
   const json = (body ?? {}) as GraphQLBody & {
     data?: { document?: { document?: { id?: string } | null } | null };
   };
@@ -129,7 +129,7 @@ export function probeVerdict(status: number, body: unknown): Probe {
   }
   return json.data?.document?.document?.id
     ? { kind: "allowed" }
-    : { kind: "unreachable", detail: "The space was not found on this server." };
+    : { kind: "unreachable", detail: "The space was not found." };
 }
 
 /**

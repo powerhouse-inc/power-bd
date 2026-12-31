@@ -89,13 +89,13 @@ describe("readAnswer", () => {
       error: "Forbidden: insufficient permissions",
       forbidden: true,
     });
-    expect(readAnswer(401, null)).toEqual({ error: "Not signed in, or the session has ended.", forbidden: true });
+    expect(readAnswer(401, null)).toEqual({ error: "You are signed out. Sign in and try again.", forbidden: true });
   });
 
   it("reports any other failure as itself", () => {
-    expect(readAnswer(404, null)).toEqual({ error: "The server answered HTTP 404." });
+    expect(readAnswer(404, null)).toEqual({ error: "The space answered 404." });
     expect(readAnswer(200, { errors: [{ message: "Unknown field" }] })).toEqual({ error: "Unknown field", forbidden: false });
-    expect(readAnswer(200, { errors: [{}] })).toEqual({ error: "The server refused without saying why.", forbidden: false });
+    expect(readAnswer(200, { errors: [{}] })).toEqual({ error: "Refused without a reason", forbidden: false });
     expect(readAnswer(200, null)).toEqual({ data: undefined });
   });
 });
@@ -112,11 +112,11 @@ describe("probeVerdict", () => {
 
   it("tells a refusal apart from a server that cannot answer", () => {
     expect(probeVerdict(200, { errors: [{ message: "Forbidden", extensions: { code: "FORBIDDEN" } }] })).toEqual({ kind: "unauthorized" });
-    expect(probeVerdict(502, null)).toEqual({ kind: "unreachable", detail: "The server answered HTTP 502." });
+    expect(probeVerdict(502, null)).toEqual({ kind: "unreachable", detail: "The space answered 502." });
     expect(probeVerdict(200, { errors: [{ message: "Boom" }] })).toEqual({ kind: "unreachable", detail: "Boom" });
-    expect(probeVerdict(200, { errors: [{}] })).toEqual({ kind: "unreachable", detail: "The server refused without saying why." });
-    expect(probeVerdict(200, { data: { document: null } })).toEqual({ kind: "unreachable", detail: "The space was not found on this server." });
-    expect(probeVerdict(200, null)).toEqual({ kind: "unreachable", detail: "The space was not found on this server." });
+    expect(probeVerdict(200, { errors: [{}] })).toEqual({ kind: "unreachable", detail: "Refused without a reason" });
+    expect(probeVerdict(200, { data: { document: null } })).toEqual({ kind: "unreachable", detail: "The space was not found." });
+    expect(probeVerdict(200, null)).toEqual({ kind: "unreachable", detail: "The space was not found." });
   });
 });
 
@@ -141,7 +141,7 @@ describe("standingOf", () => {
   it("counts an answer as admin, a refusal as a member, and anything else as access control off", () => {
     expect(standingOf({ data: { documentAccess: {} } })).toBe("admin");
     expect(standingOf({ error: "Forbidden", forbidden: true })).toBe("member");
-    expect(standingOf({ error: "The server answered HTTP 404." })).toBe("off");
+    expect(standingOf({ error: "The space answered 404." })).toBe("off");
   });
 });
 
@@ -166,7 +166,7 @@ describe("mayChange", () => {
   });
 
   it("does not guess when the server did not say", () => {
-    expect(mayChange({ error: "The server answered HTTP 500." })).toBeUndefined();
+    expect(mayChange({ error: "The space answered 500." })).toBeUndefined();
     expect(mayChange({ data: {} })).toBeUndefined();
     expect(mayChange({ data: { canExecuteOperation: "yes" } })).toBeUndefined();
   });

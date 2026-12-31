@@ -19,6 +19,8 @@ import {
   deleteWords,
   linksTo,
 } from "../../editors/power-bd/kit/record-delete/index.js";
+import { plainError } from "../../editors/power-bd/kit/plain-words/plain-error.js";
+import { plainRefusal } from "../../editors/power-bd/kit/plain-words/refusal.js";
 import { recordTitle } from "../../editors/power-bd/kit/record-name/index.js";
 import {
   openShare,
@@ -217,7 +219,7 @@ type LeadGlobal = States["powerbd/lead"];
 const sentence = (error: string) =>
   error.trim().startsWith("[")
     ? "Power BD doesn't take one of these values."
-    : `${error.replace(/\.$/, "")}.`;
+    : plainRefusal(error);
 
 /** A record that a change is being planned for: each action is tried out as it is added. */
 export class Draft<K extends Kind> {
@@ -344,7 +346,7 @@ async function made(
   }
   if (why) throw new Error(why, { cause: error });
 }
-const NOT_TAKEN = "Power BD's server didn't accept it.";
+const NOT_TAKEN = "Power BD didn't accept it.";
 
 async function execute(
   ctx: ChangeContext,
@@ -458,7 +460,7 @@ async function add(
     step.as,
     step.actions.map((action) => filled(action, filling)),
   ).catch((error: unknown) => {
-    const why = error instanceof Error ? error.message : NOT_TAKEN;
+    const why = plainError(error, "save this change");
     throw new Error(
       `The ${NOUNS[step.type]} “${brief(step.name)}” was added, but it is still empty: somebody has to fill it in or delete it in Power BD. ${why}`,
       {
@@ -549,7 +551,7 @@ export async function carryOut(
       done.push(await whatChanged(ctx, step, item, title));
     } catch (error) {
       if (done.length === 0) throw error;
-      const why = error instanceof Error ? error.message : NOT_TAKEN;
+      const why = plainError(error, "save this change");
       throw new Error(
         `Only a part was done. ${done.join(" ")} The rest wasn't: ${why}`,
         { cause: error },

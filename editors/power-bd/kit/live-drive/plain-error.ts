@@ -4,6 +4,7 @@
  * connection says "Failed to fetch".
  */
 import { VIEW_ONLY } from "../access/access.js";
+import { plainError as inPlainWords } from "../plain-words/plain-error.js";
 
 interface Answer {
   status?: number;
@@ -26,21 +27,24 @@ export function isNoAnswer(error: unknown): boolean {
   );
 }
 
-export const NO_CONNECTION =
-  "No connection to the server, so this was not saved. Try again when you are back online.";
-const SIGNED_OUT =
-  "You are signed out, so this was not saved. Sign in and try again.";
-
 /** The error in plain words; one that is plain already stays as it is. */
-export function plainError(error: unknown): Error {
-  if (isNoAnswer(error)) return new Error(NO_CONNECTION);
+export function plainError(error: unknown, what = "save this change"): Error {
   const answer = answerOf(error);
-  if (!answer) return error instanceof Error ? error : new Error(String(error));
-  const first = answer.errors?.at(0);
-  const code = first?.extensions?.code;
-  if (answer.status === 401 || code === "UNAUTHENTICATED")
-    return new Error(SIGNED_OUT);
-  if (answer.status === 403 || code === "FORBIDDEN")
-    return new Error(VIEW_ONLY);
-  return new Error(first?.message ?? "The server did not accept this change.");
+  const first = answer?.errors?.at(0);
+  if (answer?.status === 403 || first?.extensions?.code === "FORBIDDEN")
+    return new Error(VIEW_ONLY, { cause: error });
+  const said = inPlainWords(
+    answer
+      ? {
+          message: first?.message ?? `Answered ${answer.status}`,
+          status: answer.status,
+          extensions: first?.extensions,
+          cause: error,
+        }
+      : error,
+    what,
+  );
+  return error instanceof Error && error.message === said
+    ? error
+    : new Error(said, { cause: error });
 }

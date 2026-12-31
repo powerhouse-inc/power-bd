@@ -1,5 +1,6 @@
 import type { LeadState } from "document-models/lead";
 import { mergedNotes, type PlannedRow } from "./plan.js";
+import { plainError } from "../plain-words/plain-error.js";
 
 /** What to change on an organisation: a new one's profile, notes (already merged), a contact person. */
 export type OrganisationChange = {
@@ -34,7 +35,6 @@ export type RowResult =
   | { row: number; outcome: "skipped"; why: string }
   | { row: number; outcome: "failed"; step: "organisation" | "lead"; message: string; leadId?: string; organisationId?: string };
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
  * Imports the planned rows one at a time, in file order: the organisation
@@ -71,7 +71,7 @@ export async function runImport(
           if (!notesById.has(o.id)) notesById.set(o.id, o.existingNotes);
         } else if (o.kind === "earlier") {
           const id = createdByRow.get(o.row);
-          if (!id) throw new Error(`Its organisation, from row ${o.row}, wasn't created`);
+          if (!id) throw new Error(`Its organisation, from row ${o.row}, wasn't created.`);
           organisationId = id;
         } else {
           organisationId = await deps.createOrganisation(o.name);
@@ -91,7 +91,7 @@ export async function runImport(
         }
       }
     } catch (e) {
-      results.push({ row: r.row, outcome: "failed", step: "organisation", message: messageOf(e), ...(organisationId ? { organisationId } : {}) });
+      results.push({ row: r.row, outcome: "failed", step: "organisation", message: plainError(e, "add the organisation"), ...(organisationId ? { organisationId } : {}) });
       onProgress(++done, chosen.length);
       continue;
     }
@@ -110,7 +110,7 @@ export async function runImport(
       });
       results.push({ row: r.row, outcome: "created", leadId, organisationId, organisationNew });
     } catch (e) {
-      results.push({ row: r.row, outcome: "failed", step: "lead", message: messageOf(e), ...(leadId ? { leadId } : {}), ...(organisationId ? { organisationId } : {}) });
+      results.push({ row: r.row, outcome: "failed", step: "lead", message: plainError(e, "add the lead"), ...(leadId ? { leadId } : {}), ...(organisationId ? { organisationId } : {}) });
     }
     onProgress(++done, chosen.length);
   }

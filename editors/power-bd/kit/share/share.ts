@@ -154,7 +154,7 @@ export function shareWords(input: {
     stop: "Stop sharing",
     stopNote: `The link stops working at once. Nothing in the ${noun} changes.`,
     refusal: !input.onServer
-      ? "Sharing needs a space kept on a server. This one is kept only in this browser."
+      ? "Sharing needs a space that is kept online. This one is kept only in this browser."
       : !input.writable
         ? "You can view this space but not change it, so you can't share from it."
         : null,

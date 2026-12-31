@@ -25,7 +25,7 @@ import { serverClient } from "../serverWrites.js";
 function connectClient<T extends object>(needs: readonly (keyof T)[]): T {
   const client = getPHStore()?.reactorClient as Partial<T> | undefined;
   if (!client || needs.some((name) => typeof client[name] !== "function"))
-    throw new Error("The reactor client is not available yet. Try again shortly.");
+    throw new Error("This space is still loading. Try again in a moment.");
   return client as T;
 }
 

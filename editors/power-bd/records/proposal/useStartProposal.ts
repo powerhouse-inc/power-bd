@@ -5,6 +5,7 @@ import type { OnErrors } from "../../components/shared/useRun.js";
 import type { CopyStep } from "../../kit/proposal-copy/index.js";
 import { useDriveWrite } from "../../components/data/driveData.js";
 import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 /**
  * A copy step names its creator in `actions` and carries that creator's input.
@@ -48,11 +49,7 @@ export function useStartProposal() {
       await dispatchTo(steps, id, onErrors);
       select(id);
     } catch (e) {
-      onErrors([
-        e instanceof Error
-          ? e
-          : new Error("The proposal could not be started."),
-      ]);
+      onErrors([new Error(plainError(e, "start the proposal"), { cause: e })]);
     }
   };
   return { start, error };

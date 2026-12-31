@@ -43,7 +43,7 @@ async function post(url: string, query: string, variables: Record<string, unknow
   }
 }
 
-const unreachable = (failed: string) => `The server could not be reached (${failed}).`;
+const unreachable = (failed: string) => `The space could not be reached (${failed}).`;
 
 /** Reads the drive itself: allowed, signed out, refused, or unreachable. */
 export async function probeDrive(base: string, driveId: string): Promise<Probe> {
@@ -144,7 +144,7 @@ export async function readRevisions(
     if (reply.status >= 500) throw new Error(unreachable("HTTP " + reply.status));
     const found = revisionsFrom(some, reply.body);
     if (!found)
-      throw new Error(readAnswer(reply.status, reply.body).error ?? "The server gave no answer.");
+      throw new Error(readAnswer(reply.status, reply.body).error ?? "The space gave no answer.");
     for (const [id, revisions] of found) all.set(id, revisions);
   }
   return all;

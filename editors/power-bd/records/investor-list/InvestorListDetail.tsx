@@ -34,6 +34,7 @@ import { StartRelationshipPanel } from "../../views/investors/StartRelationshipP
 import "../../kit/design.js";
 import { useDriveWrite, type DriveWrite } from "../../components/data/driveData.js";
 import { useSetSelectedNode } from "../../components/shared/useOpenRecord.js";
+import { plainRefusal } from "../../kit/plain-words/refusal.js";
 
 type Dispatch = DocumentDispatch<InvestorListAction>;
 type Panel = { rowId: string; kind: "details" | "exclude" | "start" };
@@ -103,7 +104,7 @@ export function InvestorListDetail({
   const run = (key: string, action: InvestorListAction, done?: () => void) => {
     setErrors((e) => ({ ...e, [key]: "" }));
     const onErrors: OnErrors = (errs) =>
-      setErrors((e) => ({ ...e, [key]: errs[0]?.message ?? "Not done" }));
+      setErrors((e) => ({ ...e, [key]: errs[0] ? plainRefusal(errs[0].message) : "That was not accepted." }));
     onErrors.onDone = done;
     dispatchWith(dispatch, action, onErrors);
   };

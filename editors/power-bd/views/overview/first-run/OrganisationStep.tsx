@@ -10,6 +10,8 @@ import { ErrorLine } from "../../../components/shared/ErrorLine.js";
 import { useCreateRecord } from "../../../components/shared/useCreateRecord.js";
 import { firstRefusal } from "../../../kit/first-run/index.js";
 import { useDriveWrite } from "../../../components/data/driveData.js";
+import { plainError } from "../../../kit/plain-words/plain-error.js";
+import { plainRefusal } from "../../../kit/plain-words/refusal.js";
 
 /** Step 4: the first organisation, with just enough to tell it apart. */
 export function OrganisationStep({
@@ -37,9 +39,7 @@ export function OrganisationStep({
   /** Adds the organisation; anything unexpected shows as the form's message. */
   const add = () => {
     tryAdd().catch((e: unknown) =>
-      setRefused(
-        e instanceof Error ? e.message : "The organisation could not be added.",
-      ),
+      setRefused(plainError(e, "add the organisation")),
     );
   };
   const tryAdd = async () => {
@@ -55,7 +55,8 @@ export function OrganisationStep({
     ];
     // The model's own rules, checked before the record exists.
     const refusal = firstRefusal(reducer, utils.createDocument(), steps);
-    if (refusal) return setRefused(refusal);
+    if (refusal)
+      return setRefused(plainRefusal(refusal, "add the organisation"));
     const id = await record.create(name.trim(), { open: false });
     if (!id) return;
     let failed: string | undefined;
@@ -64,8 +65,7 @@ export function OrganisationStep({
         failed = errors[0]?.message;
       });
     } catch (e) {
-      failed =
-        e instanceof Error ? e.message : "The organisation could not be added.";
+      failed = plainError(e, "add the organisation");
     }
     if (failed) return setRefused(failed);
     setName("");

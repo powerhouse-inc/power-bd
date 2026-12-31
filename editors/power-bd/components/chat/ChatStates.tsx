@@ -1,9 +1,11 @@
 import type { AiGatewayStatus, UseAiGatewayResult } from "@powerhousedao/reactor-browser/ai";
+import { useMemo } from "react";
 import type { IconName } from "../../../../design-system/icons.js";
 import { Icon } from "../Icon.js";
 import { KeyCard } from "./KeyCard.js";
 import { OwnKeyCard } from "./OwnKeyCard.js";
 import type { OwnKey } from "./useChatService.js";
+import { agentFault } from "../../kit/chat/index.js";
 
 type Met = "ok" | "bad" | "open";
 const ICON: Record<Met, IconName> = { ok: "check-circle", bad: "alert-circle", open: "clock" };
@@ -27,7 +29,7 @@ function Need({ met, label, detail }: { met: Met; label: string; detail?: string
 function OwnKeyChecks({ where }: { where: string }) {
   return (
     <ul className="pb-checks">
-      <Need met="open" label="On for you on this server" detail="Not here" />
+      <Need met="open" label="On for you in this workspace" detail="Not here" />
       <Need met="bad" label="Your own key" detail={where} />
     </ul>
   );
@@ -43,8 +45,8 @@ export function NoOwnKeyYet({ onAddKey }: { onAddKey: () => void }) {
       <Icon name="lock" />
       <p className="pb-empty__title">Use your own key in this browser</p>
       <p>
-        This server doesn't run the agent for you. With your own key from OpenRouter, it runs here
-        in this browser, for you only.
+        The agent isn't set up for you here. With your own key from OpenRouter, it runs in this
+        browser, for you only.
       </p>
       <OwnKeyChecks where="Add it in Set-up" />
       <button type="button" className="pb-btn pb-btn--primary pb-chat-view__add-key" onClick={onAddKey}>
@@ -66,10 +68,11 @@ export function OwnKeyNeeded({ ownKey }: { ownKey: OwnKey }) {
 
 /** The server answered with a fault; asking again happens by itself. */
 export function ChatUnreachable({ message }: { message: string }) {
+  const text = useMemo(() => agentFault(message, "reach the agent"), [message]);
   return (
     <div className="pb-chat__state">
-      <p className="pb-chat__state-title">The agent cannot be reached</p>
-      <p className="pb-chat__state-text">{message}</p>
+      <p className="pb-chat__state-title">The agent isn't available right now</p>
+      <p className="pb-chat__state-text">{text}</p>
       <p className="pb-chat__waiting" role="status">
         <Icon name="refresh" />
         Trying again by itself…
@@ -89,7 +92,7 @@ export function NoKeyYet({ onAddKey }: { onAddKey: () => void }) {
       <p className="pb-empty__title">No key yet</p>
       <p>The agent needs an OpenRouter key before it can start. An admin adds it once, in Set-up.</p>
       <ul className="pb-checks">
-        <Need met="ok" label="On for you on this server" />
+        <Need met="ok" label="On for you in this workspace" />
         <Need met="bad" label="A key" detail="Add it in Set-up" />
       </ul>
       <button type="button" className="pb-btn pb-btn--primary pb-chat-view__add-key" onClick={onAddKey}>
@@ -110,7 +113,7 @@ export function KeyNeeded({
   return (
     <div className="pb-chat__state">
       <ul className="pb-checks">
-        <Need met="ok" label="On for you on this server" />
+        <Need met="ok" label="On for you in this workspace" />
         <Need met="bad" label="A key" detail="Add it below" />
       </ul>
       <KeyCard status={status} gateway={gateway} />

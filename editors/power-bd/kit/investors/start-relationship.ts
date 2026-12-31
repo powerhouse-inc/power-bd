@@ -2,6 +2,7 @@
  * "Start a relationship": three ordinary steps in sequence. A failure stops
  * the run and says which step failed and what already exists.
  */
+import { plainError } from "../plain-words/plain-error.js";
 
 export interface StartRow {
   id: string;
@@ -33,8 +34,6 @@ export type StartResult =
       created: { organisationId?: string; leadId?: string };
     };
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 export async function startRelationship(
   row: StartRow,
   deps: StartDeps,
@@ -53,7 +52,12 @@ export async function startRelationship(
       leadId: created.leadId,
     };
   } catch (e) {
-    return { ok: false, step, message: messageOf(e), created };
+    return {
+      ok: false,
+      step,
+      message: plainError(e, "start the relationship"),
+      created,
+    };
   }
 }
 

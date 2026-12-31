@@ -24,6 +24,7 @@ import {
   type CaptureForm,
   type CaptureRecord,
 } from "../../kit/capture/index.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 const record = <S,>(d: { header: { id: string; lastModifiedAtUtcIso: string }; state: { global: S } }) => ({
   id: d.header.id,
@@ -82,7 +83,7 @@ export function CaptureDialog({ onClose }: { onClose: () => void }) {
       .then(() => {
         if (!refused) setLogged({ record: picked, step: !!step });
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : "That was not saved."))
+      .catch((e: unknown) => setError(plainError(e, "save this")))
       .finally(() => setBusy(false));
   };
 

@@ -205,7 +205,7 @@ describe("a share link", () => {
     expect(
       shareWords({ ...base, share: undefined, writable: true, onServer: false })
         .refusal,
-    ).toContain("kept on a server");
+    ).toContain("kept online");
     expect(
       shareWords({
         ...base,

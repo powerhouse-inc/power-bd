@@ -41,8 +41,8 @@ export const UNAVAILABLE: Record<Unavailable, { why: string; icon: IconName }> =
     "signed-out": { why: "Sign in to read it", icon: "lock" },
     forbidden: { why: "You don't have access to it", icon: "lock" },
     missing: { why: "No longer in the vault", icon: "alert-circle" },
-    unreachable: { why: "The vault can't be reached", icon: "cloud-off" },
-    failed: { why: "The vault couldn't look it up", icon: "alert-circle" },
+    unreachable: { why: "We couldn't load it", icon: "cloud-off" },
+    failed: { why: "We couldn't look it up", icon: "alert-circle" },
   };
 
 /** Why the vault can't be searched, as one sentence. */
@@ -53,8 +53,8 @@ export const SEARCH_UNAVAILABLE: Record<
   "no-vault": "No vault is chosen in Settings, so it can't be searched.",
   "signed-out": "Sign in to search the vault.",
   forbidden: "You don't have access to this vault, so it can't be searched.",
-  unreachable: "The vault can't be reached right now.",
-  failed: "The vault couldn't search just now.",
+  unreachable: "We couldn't reach the vault. Please try again in a moment.",
+  failed: "We couldn't search the vault. Please try again.",
 };
 
 const MAP = "bai/moc";

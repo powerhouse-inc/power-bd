@@ -299,7 +299,7 @@ export function ImportLeads({ driveId, onClose, onOpen }: { driveId: string; onC
                     ) : r.outcome === "skipped" ? (
                       r.why
                     ) : (
-                      `${r.step === "organisation" ? "the organisation" : "the lead"} failed: ${r.message}${r.organisationId ? " (its organisation exists)" : ""}${r.leadId ? " (the lead was created; open it to finish)" : ""}`
+                      `${r.step === "organisation" ? "the organisation" : "the lead"} failed: ${r.message}${r.organisationId ? " Its organisation exists." : ""}${r.leadId ? " The lead was created; open it to finish." : ""}`
                     )}
                   </span>
                 </li>

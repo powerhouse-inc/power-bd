@@ -84,7 +84,7 @@ describe("probeDrive", () => {
   ])(
     "lets reading the drive decide when the short answer is %s",
     async (_name, served) => {
-      const notFound = "The space was not found on this server.";
+      const notFound = "The space was not found.";
       const verdicts: [Answered, unknown][] = [
         [FOUND, { kind: "allowed" }],
         [refusal("UNAUTHENTICATED"), { kind: "anonymous" }],
@@ -95,7 +95,7 @@ describe("probeDrive", () => {
           "down",
           {
             kind: "unreachable",
-            detail: "The server could not be reached (offline).",
+            detail: "The space could not be reached (offline).",
           },
         ],
       ];

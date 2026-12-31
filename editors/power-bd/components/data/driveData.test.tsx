@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { renderToPipeableStream } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { documentModels } from "../../../../document-models/document-models.js";
-import { NO_CONNECTION } from "../../kit/live-drive/plain-error.js";
 
 /** The server, and every request that reached it. */
 const { asked, server, connectNodes } = vi.hoisted(() => ({
@@ -177,15 +176,17 @@ it("shows a change at once, and without a connection says so and puts back what 
   refuse(new TypeError("Failed to fetch"));
   await done;
   expect(await html(<Name id="a" />)).toContain("<b>Acme</b>");
-  expect(errors.map((e) => e.message)).toEqual([NO_CONNECTION]);
+  expect(errors.map((e) => e.message)).toEqual([
+    "We couldn't save this change. Check your connection and try again.",
+  ]);
 });
 
 it("leaves the page alone for text typed into a field, so a refusal cannot take it away", async () => {
   const { done, errors, refuse } = await rename({ type: "focusout" });
   expect(await html(<Name id="a" />)).toContain("<b>Acme</b>");
-  refuse(new Error("Name required"));
+  refuse(new Error("This name is taken."));
   await done;
-  expect(errors.map((e) => e.message)).toEqual(["Name required"]);
+  expect(errors.map((e) => e.message)).toEqual(["This name is taken."]);
 });
 
 it("sends the change of a double click once", async () => {

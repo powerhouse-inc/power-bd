@@ -6,7 +6,7 @@ import type { OwnKey } from "./useChatService.js";
 
 const NOT_KEPT: Record<Exclude<KeyTestOutcome, "accepted">, string> = {
   refused: "OpenRouter didn't accept this key. Check it and try again.",
-  unreachable: "OpenRouter couldn't be reached. Check your connection and try again.",
+  unreachable: "We couldn't reach OpenRouter. Check your connection and try again.",
 };
 
 interface Props {
@@ -86,8 +86,8 @@ export function OwnKeyCard({ saved, ownKey, onDone }: Props) {
         </p>
       ) : (
         <p className="pb-key__text">
-          This server doesn't run the agent for you. With your own key from OpenRouter, it runs
-          here in this browser instead.
+          The agent isn't set up for you here. With your own key from OpenRouter, it runs in this
+          browser instead.
         </p>
       )}
       {keyForm ? (
@@ -208,7 +208,7 @@ export function OwnKeyCard({ saved, ownKey, onDone }: Props) {
       {saved ? <AutoApproveSwitch /> : null}
       <p className="pb-key__note">
         <Icon name="info" />
-        An admin can set a server key instead, which is safer.
+        An admin can set a key for the workspace instead, which is safer.
       </p>
     </section>
   );

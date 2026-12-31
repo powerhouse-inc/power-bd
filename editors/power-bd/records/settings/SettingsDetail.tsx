@@ -24,6 +24,7 @@ import { useRecordById } from "../../components/data/driveData.js";
 import { useToday } from "../../components/shared/useToday.js";
 import { VOCABULARY } from "../../../../design-system/vocabulary.js";
 import { METRICS, quarterLabel, quartersFrom, targetsOf } from "../../kit/targets/index.js";
+import { plainRefusal } from "../../kit/plain-words/refusal.js";
 
 type Errors = Record<string, string | undefined>;
 
@@ -54,7 +55,7 @@ export function SettingsDetail({
   const send = (key: string, action: BdSettingsAction, onDone?: () => void) => {
     fail(key, undefined);
     const onErrors: OnErrors = (rejected) =>
-      fail(key, rejected[0]?.message ?? "That change was refused.");
+      fail(key, rejected[0] ? plainRefusal(rejected[0].message) : "That change was not accepted.");
     onErrors.onDone = onDone;
     dispatchWith(dispatch, action, onErrors);
   };

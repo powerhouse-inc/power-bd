@@ -2,6 +2,7 @@ import type { AiGatewayStatus, UseAiGatewayResult } from "@powerhousedao/reactor
 import { useState, type FormEvent } from "react";
 import { Icon } from "../Icon.js";
 import { useAutoApprove } from "./useChatChoices.js";
+import { agentFault } from "../../kit/chat/index.js";
 
 /** "Tue 17 Nov" for when the key was set. */
 const setOn = (iso: string) =>
@@ -30,7 +31,7 @@ export function KeyCard({ status, gateway, onDone }: Props) {
   const [error, setError] = useState<string>();
   const showForm = !status.configured || replacing;
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, what: string) => {
     setBusy(true);
     setError(undefined);
     try {
@@ -40,14 +41,14 @@ export function KeyCard({ status, gateway, onDone }: Props) {
       setRemoving(false);
       onDone?.();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(agentFault(failure, what));
     } finally {
       setBusy(false);
     }
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void run(() => gateway.setKey(value.trim()));
+    void run(() => gateway.setKey(value.trim()), "save the key");
   };
 
   return (
@@ -69,8 +70,8 @@ export function KeyCard({ status, gateway, onDone }: Props) {
         </p>
       ) : (
         <p className="pb-key__text">
-          The agent runs on your server with a key from OpenRouter. An admin adds it once, for the
-          server's admins.
+          The agent needs a key from OpenRouter. An admin adds it once, for all admins of this
+          workspace.
         </p>
       )}
       {showForm && status.demoKeyAvailable ? (
@@ -79,9 +80,9 @@ export function KeyCard({ status, gateway, onDone }: Props) {
             type="button"
             className="pb-btn pb-btn--primary"
             disabled={busy}
-            onClick={() => void run(gateway.setDemoKey)}
+            onClick={() => void run(gateway.setDemoKey, "save the key")}
           >
-            {busy ? "Testing…" : "Use the key included with your server"}
+            {busy ? "Testing…" : "Use the included key"}
           </button>
           <span className="pb-key__or">or add your own below</span>
         </div>
@@ -134,14 +135,14 @@ export function KeyCard({ status, gateway, onDone }: Props) {
           </div>
           <p className="pb-reassure">
             <Icon name="lock" />
-            Stored encrypted on your server and never shown again. The agent never sees it.
+            Stored encrypted in your workspace and never shown again. The agent never sees it.
           </p>
         </form>
       ) : removing ? (
         <div className="pb-key__confirm">
           <p className="pb-medium">Remove the key?</p>
           <p className="pb-small">
-            The agent stops for everyone on this server until a new key is set.
+            The agent stops for everyone in this workspace until a new key is set.
           </p>
           {error ? (
             <p className="pb-field__error" role="alert">
@@ -153,7 +154,7 @@ export function KeyCard({ status, gateway, onDone }: Props) {
               type="button"
               className="pb-btn pb-btn--sm pb-btn--danger"
               disabled={busy}
-              onClick={() => void run(gateway.resetKey)}
+              onClick={() => void run(gateway.resetKey, "remove the key")}
             >
               Remove key
             </button>

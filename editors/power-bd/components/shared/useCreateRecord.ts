@@ -58,7 +58,7 @@ export function useCreateRecord(
       if (options.open ?? true) select(id);
       return id;
     } catch (e) {
-      setError(e instanceof Error ? plainError(e).message : failure);
+      setError(e instanceof Error ? plainError(e, "create this record").message : failure);
       return undefined;
     } finally {
       setBusy(false);

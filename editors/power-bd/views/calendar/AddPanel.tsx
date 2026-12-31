@@ -5,6 +5,7 @@ import { ErrorLine } from "../../components/shared/ErrorLine.js";
 import { fmtDay } from "../../components/shared/relationship/common.js";
 import type { Addable } from "../../kit/calendar/index.js";
 import { addMeetingAction, addStepAction } from "./actions.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 /**
  * Adding a next step or a meeting on a day, for an open lead or funding
@@ -54,7 +55,7 @@ export function AddPanel({
         if (!refused) onClose();
       })
       .catch((e: unknown) =>
-        setError(e instanceof Error ? e.message : "That was not accepted."),
+        setError(plainError(e, "save this")),
       )
       .finally(() => setBusy(false));
   };

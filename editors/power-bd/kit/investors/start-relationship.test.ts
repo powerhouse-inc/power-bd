@@ -23,13 +23,15 @@ describe("startRelationship", () => {
 
   it("stops at a failed contact: nothing exists", async () => {
     const d = deps({
-      createContact: vi.fn(() => Promise.reject(new Error("no folder"))),
+      createContact: vi.fn(() =>
+        Promise.reject(new Error("The folder is gone.")),
+      ),
     });
     const r = await startRelationship(row, d);
     expect(r).toEqual({
       ok: false,
       step: "contact",
-      message: "no folder",
+      message: "The folder is gone.",
       created: {},
     });
     expect(d.createLead).not.toHaveBeenCalled();
@@ -51,13 +53,15 @@ describe("startRelationship", () => {
 
   it("stops at a failed mark: both exist", async () => {
     const d = deps({
-      markEngaged: vi.fn(() => Promise.reject(new Error("rejected"))),
+      markEngaged: vi.fn(() =>
+        Promise.reject(new Error("This row is engaged already.")),
+      ),
     });
     const r = await startRelationship(row, d);
     expect(r).toEqual({
       ok: false,
       step: "mark",
-      message: "rejected",
+      message: "This row is engaged already.",
       created: { organisationId: "c1", leadId: "l1" },
     });
   });
@@ -67,13 +71,13 @@ describe("startRelationship with a non-error failure", () => {
   it("reports a thrown string as the message", async () => {
     const d = deps({
       // oxlint-disable-next-line prefer-promise-reject-errors -- a dependency may reject with a bare string, which is the case under test
-      markEngaged: vi.fn(() => Promise.reject("vault locked")),
+      markEngaged: vi.fn(() => Promise.reject("The vault is locked.")),
     });
     const r = await startRelationship(row, d);
     expect(r).toEqual({
       ok: false,
       step: "mark",
-      message: "vault locked",
+      message: "The vault is locked.",
       created: { organisationId: "c1", leadId: "l1" },
     });
   });

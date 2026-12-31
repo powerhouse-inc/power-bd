@@ -165,7 +165,7 @@ export function saveStateView(state: SaveState): {
       };
     case "unreachable":
       return {
-        label: "Can't reach the server",
+        label: "Can't load right now",
         icon: "cloud-off",
         className: "pb-save-state is-offline",
       };

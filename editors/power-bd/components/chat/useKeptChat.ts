@@ -11,6 +11,7 @@ import {
 } from "@powerhousedao/reactor-browser/ai";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { KeptConversation } from "../../kit/chat/index.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 /**
  * The stack's `useReactorChat`, on a kept conversation: the same agent, the
@@ -42,11 +43,9 @@ export function useKeptChat(
         try {
           descriptors = await tools();
         } catch (error) {
-          throw new Error(
-            `The agent's tools could not load: ${error instanceof Error ? error.message : String(error)}`,
-          );
+          throw new Error(plainError(error, "start the agent"), { cause: error });
         }
-        if (descriptors.length === 0) throw new Error("The agent has no tools to work with.");
+        if (descriptors.length === 0) throw new Error("We couldn't start the agent. Please try again.");
         return new ReactorChatAgent({
           settings: getAiSettings(),
           connection,

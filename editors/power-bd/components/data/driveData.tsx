@@ -33,6 +33,7 @@ import {
   type LiveDrive,
 } from "../../kit/live-drive/live-drive.js";
 import { plainError } from "../../kit/live-drive/plain-error.js";
+import { plainRefusal } from "../../kit/plain-words/refusal.js";
 import { askMayChange } from "../access/accessApi.js";
 import { placeDrive, type DriveHome } from "../access/useDriveSwitchboard.js";
 import {
@@ -369,6 +370,12 @@ function sentBy(): { leavingField: boolean; secondClick: boolean } {
   };
 }
 
+/** Why a record refused a change, for the person who made it. */
+const inWords = (errors: Error[]) =>
+  errors.map(
+    (error) => new Error(plainRefusal(error.message), { cause: error }),
+  );
+
 function writesFor(
   backend: DriveBackend | undefined,
   selectedDriveId: string | undefined,
@@ -390,14 +397,19 @@ function writesFor(
               Array.isArray(actions) ? actions : [actions],
               leavingField,
             );
-            if (rejected.length > 0) onErrors?.(rejected);
+            if (rejected.length > 0) onErrors?.(inWords(rejected));
             onSuccess?.(document, { rejected });
           } catch (e) {
             onErrors?.([plainError(e)]);
           }
         }
       : async (actions, documentId, onErrors, onSuccess) => {
-          await dispatchActions(actions, documentId, onErrors, onSuccess);
+          await dispatchActions(
+            actions,
+            documentId,
+            (errors) => onErrors?.(inWords(errors)),
+            onSuccess,
+          );
         };
   const dispatchers = new Map<string, DocumentDispatch<Action>>();
   return {
@@ -430,7 +442,7 @@ function writesFor(
         try {
           await live.remove(documentId, () => deleteOnServer(base, documentId));
         } catch (e) {
-          throw plainError(e);
+          throw plainError(e, "delete this record");
         }
         return;
       }

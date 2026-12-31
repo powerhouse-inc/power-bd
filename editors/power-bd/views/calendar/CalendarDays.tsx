@@ -18,6 +18,7 @@ import type { DatedItem } from "../../kit/overview/index.js";
 import { dueClass } from "../../kit/overview-view/index.js";
 import { AddPanel } from "./AddPanel.js";
 import { rescheduleAction } from "./actions.js";
+import { plainError } from "../../kit/plain-words/plain-error.js";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** How many items a month's day shows before "n more". */
@@ -80,7 +81,7 @@ export function CalendarDays({
       setError(errors.at(0)?.message ?? "That was not accepted."),
     )
       .catch((e: unknown) =>
-        setError(e instanceof Error ? e.message : "That was not accepted."),
+        setError(plainError(e, "save this change")),
       )
       .finally(() => {
         setBusy(false);

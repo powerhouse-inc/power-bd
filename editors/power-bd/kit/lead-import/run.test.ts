@@ -31,7 +31,7 @@ function memoryDrive(fail: { organisation?: string; lead?: string } = {}) {
   const deps: ImportDeps = {
     newId: () => `id-${++n}`,
     createOrganisation: (name) => {
-      if (name === fail.organisation) return Promise.reject(new Error("The server refused it"));
+      if (name === fail.organisation) return Promise.reject(new Error("This name is taken."));
       const id = `org-${++n}`;
       contacts.set(id, contactUtils.createDocument());
       return Promise.resolve(id);
@@ -46,7 +46,7 @@ function memoryDrive(fail: { organisation?: string; lead?: string } = {}) {
     createLead: (name) => {
       const id = `lead-${++n}`;
       leads.set(id, leadUtils.createDocument());
-      if (name === fail.lead) return Promise.reject(new Error("No room for leads"));
+      if (name === fail.lead) return Promise.reject(new Error("There is no room for leads."));
       return Promise.resolve(id);
     },
     changeLead: (id, change: LeadChange) => {
@@ -105,19 +105,19 @@ describe("runImport", () => {
     const rows = rowsOf("Company,Lead\nBroken Co,First\nBroken Co,Second\nFine Co,Third\nFine Co 2,Bad lead");
     const { deps } = memoryDrive({ organisation: "Broken Co", lead: "Bad lead" });
     const results = await runImport(rows, () => true, deps);
-    expect(results[0]).toEqual({ row: 2, outcome: "failed", step: "organisation", message: "The server refused it" });
-    expect(results[1]).toEqual({ row: 3, outcome: "failed", step: "organisation", message: "Its organisation, from row 2, wasn't created" });
+    expect(results[0]).toEqual({ row: 2, outcome: "failed", step: "organisation", message: "This name is taken." });
+    expect(results[1]).toEqual({ row: 3, outcome: "failed", step: "organisation", message: "Its organisation, from row 2, wasn't created." });
     expect(results[2]).toMatchObject({ row: 4, outcome: "created" });
-    expect(results[3]).toMatchObject({ row: 5, outcome: "failed", step: "lead", message: "No room for leads" });
+    expect(results[3]).toMatchObject({ row: 5, outcome: "failed", step: "lead", message: "There is no room for leads." });
     expect(results[3]).toHaveProperty("organisationId");
   });
 
   it("reports a refusal from the records as the row's failure", async () => {
     const rows = rowsOf("Company,Name\nX,Dario");
     const { deps } = memoryDrive();
-    const refusing: ImportDeps = { ...deps, changeLead: () => Promise.reject(new Error("A won or lost lead is final")) };
+    const refusing: ImportDeps = { ...deps, changeLead: () => Promise.reject(new Error("A won or lost lead is final.")) };
     const [r] = await runImport(rows, () => true, refusing);
-    expect(r).toMatchObject({ outcome: "failed", step: "lead", message: "A won or lost lead is final" });
+    expect(r).toMatchObject({ outcome: "failed", step: "lead", message: "A won or lost lead is final." });
   });
 });
 
