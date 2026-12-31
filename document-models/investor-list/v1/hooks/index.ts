@@ -5,8 +5,11 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { InvestorListAction, InvestorListDocument } from "./names.js";
-import { assertIsInvestorListDocument, isInvestorListDocument } from "./names.js";
+import type { InvestorListAction, InvestorListDocument } from "../names.js";
+import {
+  assertIsInvestorListDocument,
+  isInvestorListDocument,
+} from "../names.js";
 
 /** Hook to get a InvestorList document by its id */
 export function useInvestorListDocumentById(

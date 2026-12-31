@@ -5,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { BdSettingsAction, BdSettingsDocument } from "./names.js";
-import { assertIsBdSettingsDocument, isBdSettingsDocument } from "./names.js";
+import type { BdSettingsAction, BdSettingsDocument } from "../names.js";
+import { assertIsBdSettingsDocument, isBdSettingsDocument } from "../names.js";
 
 /** Hook to get a BdSettings document by its id */
 export function useBdSettingsDocumentById(

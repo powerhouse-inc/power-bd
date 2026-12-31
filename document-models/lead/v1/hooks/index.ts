@@ -5,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { LeadAction, LeadDocument } from "./names.js";
-import { assertIsLeadDocument, isLeadDocument } from "./names.js";
+import type { LeadAction, LeadDocument } from "../names.js";
+import { assertIsLeadDocument, isLeadDocument } from "../names.js";
 
 /** Hook to get a Lead document by its id */
 export function useLeadDocumentById(

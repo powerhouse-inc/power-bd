@@ -5,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { ProposalAction, ProposalDocument } from "./names.js";
-import { assertIsProposalDocument, isProposalDocument } from "./names.js";
+import type { ProposalAction, ProposalDocument } from "../names.js";
+import { assertIsProposalDocument, isProposalDocument } from "../names.js";
 
 /** Hook to get a Proposal document by its id */
 export function useProposalDocumentById(

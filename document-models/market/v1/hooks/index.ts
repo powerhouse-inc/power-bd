@@ -5,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { MarketAction, MarketDocument } from "./names.js";
-import { assertIsMarketDocument, isMarketDocument } from "./names.js";
+import type { MarketAction, MarketDocument } from "../names.js";
+import { assertIsMarketDocument, isMarketDocument } from "../names.js";
 
 /** Hook to get a Market document by its id */
 export function useMarketDocumentById(

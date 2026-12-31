@@ -5,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { DecisionAction, DecisionDocument } from "./names.js";
-import { assertIsDecisionDocument, isDecisionDocument } from "./names.js";
+import type { DecisionAction, DecisionDocument } from "../names.js";
+import { assertIsDecisionDocument, isDecisionDocument } from "../names.js";
 
 /** Hook to get a Decision document by its id */
 export function useDecisionDocumentById(
