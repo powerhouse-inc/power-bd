@@ -29,6 +29,7 @@ export class SharedRecordsSubgraph extends Subgraph {
         this.http,
         (id) => this.readClient.get(id),
         (ids) => this.readClient.getMany([...ids]),
+        (driveId, id) => this.#isChildOf(driveId, id),
         (driveId) => this.#childrenOf(driveId),
       );
     } catch (error) {
@@ -38,6 +39,32 @@ export class SharedRecordsSubgraph extends Subgraph {
       );
     }
     return Promise.resolve();
+  }
+
+  /** Whether a document lies in a drive, from the same relationships as `#childrenOf`. */
+  async #isChildOf(driveId: string, id: string): Promise<boolean> {
+    try {
+      let page = await this.readClient.getIncomingRelationshipEdges(
+        id,
+        "child",
+        undefined,
+        { cursor: "", limit: 100 },
+      );
+      for (;;) {
+        // The lookup also takes a slug, so the edge must name this very id.
+        if (
+          page.results.some((e) => e.sourceId === driveId && e.targetId === id)
+        )
+          return true;
+        if (!page.next) return false;
+        page = await page.next();
+      }
+    } catch (error) {
+      // A deleted document that the drive still lists.
+      if (error instanceof Error && error.name === "DocumentNotFoundError")
+        return false;
+      throw error;
+    }
   }
 
   /** The ids of a drive's documents, from the relationships that decide who may read them. */

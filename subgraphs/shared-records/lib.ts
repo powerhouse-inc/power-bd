@@ -19,6 +19,7 @@ export function registerSharedRoute(
   http: Subgraph["http"],
   read: (id: string) => Promise<unknown>,
   readMany: (ids: readonly string[]) => Promise<readonly unknown[]>,
+  isChildOf: (driveId: string, id: string) => Promise<boolean>,
   childrenOf: (driveId: string) => Promise<ReadonlySet<string>>,
 ): ScopedRouteHandle {
   return http.get(SHARED_ROUTE, { auth: "public" }, async (request, ctx) => {
@@ -27,6 +28,7 @@ export function registerSharedRoute(
         get: async (id) => (await read(id)) as ServedDocument | undefined,
         getMany: async (ids) =>
           (await readMany(ids)) as (ServedDocument | null | undefined)[],
+        isChildOf,
         childrenOf,
       },
       ctx.params.drive ?? "",

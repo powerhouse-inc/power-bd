@@ -2308,27 +2308,299 @@ describe("answering a link", () => {
     ).toBe(404);
   });
 
+  /** The server's word on what lies in the drive, and what it was asked: an id, or "all". */
+  const places = (own: readonly string[], broken: readonly string[] = []) => {
+    const checks: string[] = [];
+    const answer = <T>(what: string, value: T): Promise<T> => {
+      checks.push(what);
+      return broken.includes(what)
+        ? Promise.reject(new Error("down"))
+        : Promise.resolve(value);
+    };
+    return {
+      checks,
+      isChildOf: (_drive: string, id: string) => answer(id, own.includes(id)),
+      childrenOf: () => answer("all", new Set(own)),
+    };
+  };
+  const file = (id: string, kind: string) => ({
+    id,
+    kind: "file",
+    documentType: `powerbd/${kind}`,
+  });
+  const doc = (id: string, kind: string, global: object): ServedDocument => ({
+    header: { id, documentType: `powerbd/${kind}` },
+    state: { global },
+  });
+
   it("shows no record that the drive lists but the server keeps elsewhere", async () => {
-    const w = await world();
     const all = ["settings", "opp", "funder", "coord"];
-    const asked = (children: () => Promise<ReadonlySet<string>>) =>
-      answerShared(
-        { get: w.deps.get, childrenOf: children },
+    const asked = async (own: string[], broken: string[] = []) => {
+      const w = await world();
+      const p = places(own, broken);
+      const page = await answerShared(
+        { ...w.deps, ...p },
         "drive",
         SECRET,
         NOW,
       );
-    expect((await asked(async () => new Set(all))).status).toBe(200);
-    // The shared record itself, then a record it names.
-    expect(
-      await asked(async () => new Set(all.filter((id) => id !== "opp"))),
-    ).toEqual(gone);
-    const page = await asked(
-      async () => new Set(all.filter((id) => id !== "coord")),
-    );
-    expect(page.status).toBe(200);
-    expect(page.html).not.toContain("Pellow Labs AG");
-    expect(await asked(() => Promise.reject(new Error("down")))).toEqual(gone);
+      return { page, checks: p.checks };
+    };
+    const whole = await asked(all);
+    expect(whole.page.status).toBe(200);
+    expect(whole.page.html).toContain("Pellow Labs AG");
+    expect(whole.checks).toEqual(all);
+    // The settings or the shared record: elsewhere, or no answer about them.
+    for (const id of ["settings", "opp"]) {
+      expect((await asked(all.filter((x) => x !== id))).page, id).toEqual(gone);
+      expect((await asked(all, [id])).page, id).toEqual(gone);
+    }
+    // A record it names: only that name is missing, and it is asked about once.
+    for (const { page, checks } of [
+      await asked(all.filter((id) => id !== "coord")),
+      await asked(all, ["coord"]),
+    ]) {
+      expect(page.status).toBe(200);
+      expect(page.html).toContain("Larkspur Commons");
+      expect(page.html).not.toContain("Pellow Labs AG");
+      expect(checks).toEqual(all);
+    }
+  });
+
+  it("holds a proposal's client, found through its lead, to the drive too", async () => {
+    const page = async (own: string[]) => {
+      const w = await world({
+        shares: (h) => [
+          share({
+            secretHash: h,
+            documentId: "prop",
+            documentType: "powerbd/proposal",
+          }),
+        ],
+        nodes: [
+          file("settings", "settings"),
+          file("prop", "proposal"),
+          file("lead", "lead"),
+          file("coord", "contact"),
+        ],
+        docs: {
+          prop: doc("prop", "proposal", {
+            ...proposalUtils.createDocument().state.global,
+            title: "Pilot",
+            leadId: "lead",
+          }),
+          lead: doc("lead", "lead", {
+            name: "A lead",
+            organisationId: "coord",
+          }),
+        },
+      });
+      return answerShared({ ...w.deps, ...places(own) }, "drive", SECRET, NOW);
+    };
+    const all = ["settings", "prop", "lead", "coord"];
+    expect((await page(all)).html).toContain("Pellow Labs AG");
+    const without = await page(all.filter((id) => id !== "coord"));
+    expect(without.status).toBe(200);
+    expect(without.html).not.toContain("Pellow Labs AG");
+  });
+
+  it("treats a record the server may not read as gone, and leaves out its name", async () => {
+    const closed = (id: string, kind: string): ServedDocument => ({
+      header: { id, documentType: `powerbd/${kind}` },
+      state: {},
+    });
+    const open = async (kind: string, docs: Record<string, ServedDocument>) => {
+      const w = await world({
+        shares: (h) => [
+          share({
+            secretHash: h,
+            documentId: "x",
+            documentType: `powerbd/${kind}`,
+          }),
+        ],
+        nodes: [
+          file("settings", "settings"),
+          file("x", kind),
+          file("lead", "lead"),
+          file("dec", "decision"),
+        ],
+        docs,
+      });
+      return answerShared(
+        { ...w.deps, ...places(["settings", "x", "lead", "dec"]) },
+        "drive",
+        SECRET,
+        NOW,
+      );
+    };
+    for (const kind of [
+      "opportunity",
+      "lead",
+      "contact",
+      "proposal",
+      "market",
+      "decision",
+      "investor-list",
+      "playbook",
+    ])
+      expect(await open(kind, { x: closed("x", kind) }), kind).toEqual(gone);
+
+    const proposal = await open("proposal", {
+      x: doc("x", "proposal", {
+        ...proposalUtils.createDocument().state.global,
+        title: "Pilot",
+        leadId: "lead",
+      }),
+      lead: closed("lead", "lead"),
+    });
+    expect(proposal.status).toBe(200);
+    expect(proposal.html).toContain("the client");
+    const opportunity = await open("opportunity", {
+      x: doc("x", "opportunity", {
+        ...opportunityState,
+        blocked: { text: "Held up", decisionId: "dec" },
+      }),
+      dec: closed("dec", "decision"),
+    });
+    expect(opportunity.status).toBe(200);
+    expect(opportunity.html).toContain("Waits on: A company decision");
+  });
+
+  it("reads no record and never lists the drive for a link that is not open", async () => {
+    const wrong = secretFrom(new Uint8Array(32).fill(9));
+    for (const [over, secret] of [
+      [{}, wrong],
+      [{ revokedAt: NOW }, SECRET],
+      [{ expiresAt: NOW }, SECRET],
+    ] as const) {
+      const w = await world({
+        shares: (h) => [share({ secretHash: h, ...over })],
+      });
+      const p = places(["settings", "opp", "funder", "coord", "lead"]);
+      expect(
+        await answerShared({ ...w.deps, ...p }, "drive", secret, NOW),
+      ).toEqual(gone);
+      expect(p.checks).toEqual(["settings"]);
+      expect(w.asked).toEqual(["drive", "settings"]);
+    }
+  });
+
+  it("opens with the drive's own settings when foreign ones are listed first", async () => {
+    const nodes = [
+      file("foreign", "settings"),
+      file("settings", "settings"),
+      file("opp", "opportunity"),
+    ];
+    const w = await world({
+      nodes,
+      docs: { foreign: doc("foreign", "settings", settingsState([])) },
+    });
+    const open = (broken: string[]) =>
+      answerShared(
+        { ...w.deps, ...places(["settings", "opp"], broken) },
+        "drive",
+        SECRET,
+        NOW,
+      );
+    expect((await open([])).status).toBe(200);
+    // No answer about the first ones: they could be where the link was stopped.
+    expect(await open(["foreign"])).toEqual(gone);
+  });
+
+  it("lists the drive once for a market that names most of it", async () => {
+    const orgs = ["o1", "o2", "o3", "o4", "o5"];
+    const page = async (broken: string[] = []) => {
+      const w = await world({
+        shares: (h) => [
+          share({
+            secretHash: h,
+            documentId: "market",
+            documentType: "powerbd/market",
+          }),
+        ],
+        nodes: [
+          file("settings", "settings"),
+          file("market", "market"),
+          ...orgs.map((id) => file(id, "contact")),
+        ],
+        docs: {
+          market: doc("market", "market", {
+            name: "Finance",
+            sizeStatus: "DRAFT",
+            horizonYears: 3,
+            players: [],
+            publishedFigures: [],
+            segments: [
+              {
+                id: "g",
+                name: "Funds",
+                serviceable: true,
+                organisationIds: orgs,
+              },
+            ],
+          }),
+          ...Object.fromEntries(
+            orgs.map((id) => [id, doc(id, "contact", { name: `Org-${id}` })]),
+          ),
+        },
+      });
+      const p = places(["settings", "market", "o1", "o2", "o3", "o4"], broken);
+      const answer = await answerShared(
+        { ...w.deps, ...p },
+        "drive",
+        SECRET,
+        NOW,
+      );
+      expect(answer.status).toBe(200);
+      expect(p.checks).toEqual(["settings", "market", "all"]);
+      return answer.html;
+    };
+    const html = await page();
+    expect(html).toContain("Org-o4");
+    expect(html).not.toContain("Org-o5");
+    expect(await page(["all"])).not.toContain("Org-");
+  });
+
+  it("puts only the drive's own leads in shared reports", async () => {
+    const w = await world({
+      shares: (h) => [
+        share({
+          secretHash: h,
+          documentId: "drive",
+          documentType: REPORTS_TYPE,
+        }),
+      ],
+      nodes: [
+        file("settings", "settings"),
+        file("l1", "lead"),
+        file("l2", "lead"),
+      ],
+      docs: Object.fromEntries(
+        ["l1", "l2"].map((id) => [
+          id,
+          doc(id, "lead", {
+            name: `Lead-${id}`,
+            status: "LOST",
+            statusReason: "No budget",
+            closedAt: "2026-11-10T10:00:00.000Z",
+          }),
+        ]),
+      ),
+    });
+    const report = (broken: string[] = []) =>
+      answerShared(
+        { ...w.deps, ...places(["settings", "l1"], broken) },
+        "drive",
+        SECRET,
+        NOW,
+        "page",
+        "all",
+      );
+    const page = await report();
+    expect(page.html).toContain("Lead-l1");
+    expect(page.html).not.toContain("Lead-l2");
+    expect(w.asked).not.toContain("l2");
+    expect(await report(["all"])).toEqual(gone);
   });
 
   it("batches peer and report reads through getMany when available, and falls back to get on error", async () => {
