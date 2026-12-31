@@ -4,7 +4,7 @@
  */
 import { useSetPHAppConfig } from "@powerhousedao/reactor-browser";
 import type { EditorProps } from "document-model";
-import { useEffect } from "react";
+import { memo, useEffect, type ReactNode } from "react";
 import { AccessGate } from "./components/access/AccessGate.js";
 import { DriveDataProvider } from "./components/data/driveData.js";
 import { Shell } from "./components/Shell.js";
@@ -20,11 +20,26 @@ export default function Editor({ document, children }: EditorProps) {
   useEffect(() => startDriveAppInstall(), []);
   // The drive is the document; without it there is nothing to show yet.
   if (!document) return null;
+  return <PowerBd driveId={document.header.id}>{children}</PowerBd>;
+}
+
+/**
+ * Connect draws its editor anew with each change in its own copies of the
+ * drives, hundreds of times while they arrive. The app reads the drive itself
+ * (driveData), so that is no news to it.
+ */
+const PowerBd = memo(function PowerBd({
+  driveId,
+  children,
+}: {
+  driveId: string;
+  children: ReactNode;
+}) {
   return (
-    <AccessGate driveId={document.header.id}>
-      <DriveDataProvider driveId={document.header.id}>
-        <Shell driveId={document.header.id}>{children}</Shell>
+    <AccessGate driveId={driveId}>
+      <DriveDataProvider driveId={driveId}>
+        <Shell driveId={driveId}>{children}</Shell>
       </DriveDataProvider>
     </AccessGate>
   );
-}
+});
