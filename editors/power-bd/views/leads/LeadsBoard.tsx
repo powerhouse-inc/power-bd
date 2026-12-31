@@ -32,7 +32,7 @@ export function LeadsBoard({
   ownerName,
   onOpen,
 }: {
-  leads: LeadDoc[];
+  leads: readonly LeadDoc[];
   badges: Partial<Record<string, Badge>>;
   /** Our calendar day, for overdue next steps. */
   today: string;
