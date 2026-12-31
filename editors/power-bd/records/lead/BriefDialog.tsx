@@ -23,7 +23,7 @@ export function BriefDialog({ brief, onClose }: { brief: Brief; onClose: () => v
       ),
     );
   return (
-    <div className="pb-backdrop" onClick={onClose}>
+    <div className="pb-backdrop" data-own-touch="" onClick={onClose}>
       <div
         className="pb-dialog pb-dialog--doc"
         role="dialog"

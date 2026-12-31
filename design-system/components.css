@@ -671,9 +671,8 @@ select.pb-select--inline { width: auto; flex: 0 1 auto; min-width: 0; max-width:
 .pb-crumbs__item:last-child { color: var(--pb-text); }
 .pb-crumbs__sep { flex: none; color: var(--pb-text-tertiary); }
 .pb-topbar__actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-/* The menu button opens the places on a phone; elsewhere the sidebar is there already. */
+/* The menu button opens the places where they are a drawer; elsewhere the sidebar is there already. */
 .pb-topbar__menu { display: none; flex: none; }
-.pb-drawer-backdrop { display: none; }
 /* Full view: the app without the host's menu. Pressed while it is on. */
 .pb-topbar__full[aria-pressed="true"] { background: var(--pb-bg-pressed); color: var(--pb-text); }
 .pb-topbar__meta { color: var(--pb-text-tertiary); font-size: var(--pb-fs-sm); margin-right: 6px; white-space: nowrap; }
@@ -891,12 +890,7 @@ select.pb-select--inline { width: auto; flex: 0 1 auto; min-width: 0; max-width:
 /* ---- Small screens and motion --------------------------------------------- */
 @media (max-width: 760px) {
   .pb-app { grid-template-columns: 1fr; }
-  /* The places are a drawer: closed until the top bar's menu button asks, over the page, closed by a choice or a tap beside it. */
-  .pb-sidebar { position: fixed; inset: 0 auto 0 0; z-index: var(--pb-z-dialog); width: min(288px, 86vw); padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-102%); visibility: hidden; box-shadow: var(--pb-shadow-popover); transition: transform var(--pb-dur) var(--pb-ease), visibility 0s linear var(--pb-dur); }
-  .pb-app--drawer .pb-sidebar { transform: none; visibility: visible; transition: transform var(--pb-dur) var(--pb-ease); }
-  .pb-sidebar .pb-nav__item { height: 40px; font-size: var(--pb-fs-lg); }
-  .pb-drawer-backdrop { display: block; position: fixed; inset: 0; z-index: calc(var(--pb-z-dialog) - 1); padding: 0; border: 0; background: var(--pb-backdrop); }
-  .pb-topbar__menu { display: inline-flex; }
+  .pb-app > .pb-sidebar { display: none; }
   /* A record's header: the title takes the line beside its icon, and the status and actions wrap under it. */
   .pb-page__head--row { flex-wrap: wrap; }
   .pb-page__head--row > .pb-page__title { flex: 1 1 calc(100% - 60px); }
@@ -2411,7 +2405,7 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 .pb-backdrop--sheet .pb-dialog__foot { flex-wrap: wrap; align-items: center; }
 .pb-backdrop--sheet .pb-dialog__foot > .pb-reassure { flex-basis: 100%; }
 @media (max-width: 760px) {
-  /* Above the bar the host shows at the foot of a phone screen. */
+  /* In thumb reach. On a phone the app has the whole screen, and it goes lower (at the end of this file). */
   .pb-fab { display: inline-flex; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .pb-topbar__log { display: none; }
   .pb-backdrop--sheet { place-items: end stretch; padding: 0; }
@@ -2520,4 +2514,38 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
   /* The host's document toolbar: on a phone its title repeats the page's own, just under it, so it is left out. */
   .pb-record-bar { overflow: hidden; }
   .pb-record-bar h1, .pb-record-bar [class*="title"] { display: none; }
+}
+
+/* ---- The places as a drawer, and the app on a phone --------------------------- */
+/* On a phone, upright or on its side, and in a window as narrow. How the drawer
+   comes and goes is the same in every app: editors/power-bd/phone/phone-sidebar.ts. */
+.pb-app--drawer, .pb-app--drawer.pb-app--chat { grid-template-columns: minmax(0, 1fr); }
+.pb-app--drawer .pb-topbar__menu { display: inline-flex; }
+.pb-root--drawer { position: relative; }
+/* What floats in the page stays under the drawer. */
+.pb-root--drawer > .pb-app { isolation: isolate; }
+.pb-drawer { overflow: clip; }
+.pb-drawer__panel { display: flex; width: min(288px, 86vw); box-shadow: var(--pb-shadow-popover); }
+/* It has the focus when it opens, for the keyboard, and needs no ring to say so. */
+.pb-root .pb-drawer__panel:focus-visible { box-shadow: var(--pb-shadow-popover); }
+.pb-drawer .pb-sidebar { flex: 1; min-width: 0; padding-bottom: max(8px, calc(env(safe-area-inset-bottom, 0px) - var(--app-bar, 0px))); overscroll-behavior: contain; }
+.pb-drawer .pb-nav__item { height: 40px; font-size: var(--pb-fs-lg); }
+/* A phone gives the app the whole screen, so what lies at its foot keeps clear of the screen's edge. */
+.pb-root--phone .pb-topbar { padding-left: 4px; }
+.pb-root--phone .pb-topbar__menu { width: 44px; height: 44px; }
+.pb-root--phone .pb-scroll,
+.pb-root--phone .pb-chat { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pb-root--phone .pb-fab { bottom: calc(var(--pb-s-4) + env(safe-area-inset-bottom, 0px)); }
+/* The top row stays above the chat: its first button is the way to the places and the other apps. */
+.pb-root--phone .pb-chat { top: var(--pb-topbar-h); }
+/* Upright, search is its icon alone, and the crumbs get the room. */
+@media (max-width: 639px) {
+  .pb-root--phone .pb-topbar--search > .pb-topbar__search,
+  .pb-root--phone .pb-topbar--search > .pb-topbar__actions { flex: none; }
+  .pb-root--phone .pb-topbar--search > .pb-crumbs { min-width: 0; }
+  .pb-root--phone .pb-search-trigger--centre { position: relative; padding: 0 10px; }
+  .pb-root--phone .pb-search-trigger__label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+}
+@media (max-width: 760px) {
+  .pb-root--phone .pb-share__panel { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }

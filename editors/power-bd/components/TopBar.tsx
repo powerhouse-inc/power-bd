@@ -1,7 +1,9 @@
 import { fullViewLabel, fullViewUrl, isFullView } from "../kit/full-view/index.js";
 import { saveStateView, type Place, type SaveState } from "../kit/places.js";
 import { shortcutKeys } from "../kit/search/index.js";
+import { usePhone } from "../phone/phone-sidebar.js";
 import { ChatEntry } from "./chat/ChatEntry.js";
+import { MenuButton } from "./Frame.js";
 import { Icon } from "./Icon.js";
 
 interface Props {
@@ -18,8 +20,6 @@ interface Props {
   onChat?: () => void;
   /** Opens quick capture; without it there is no Log button. */
   onLog?: () => void;
-  /** Opens the places as a drawer; shown only on a phone-sized screen. */
-  onMenu?: () => void;
 }
 
 /** Breadcrumb on the left, search in the middle, save state and the agent on the right. */
@@ -32,18 +32,15 @@ export function TopBar({
   chatOpen = false,
   onChat,
   onLog,
-  onMenu,
 }: Props) {
   const full = isFullView(window.location.search);
+  // On a phone the app has the whole screen anyway.
+  const offersFull = !usePhone() || full;
   const save = saveStateView(saveState);
   const keys = shortcutKeys(navigator.platform);
   return (
     <header className="pb-topbar pb-topbar--search">
-      {onMenu ? (
-        <button type="button" className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon pb-topbar__menu" aria-label="Open the menu" onClick={onMenu}>
-          <Icon name="sidebar" />
-        </button>
-      ) : null}
+      <MenuButton />
       <div className="pb-crumbs">
         <span className="pb-crumbs__item" onClick={onPlace}>
           <Icon name={place.icon} />
@@ -91,16 +88,18 @@ export function TopBar({
           {save.label}
         </span>
         {onChat ? <ChatEntry open={chatOpen} onToggle={onChat} /> : null}
-        <button
-          type="button"
-          className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon pb-topbar__full"
-          aria-label={fullViewLabel(full)}
-          aria-pressed={full}
-          title={fullViewLabel(full)}
-          onClick={() => window.location.assign(fullViewUrl(window.location.href, !full))}
-        >
-          <Icon name="expand" />
-        </button>
+        {offersFull ? (
+          <button
+            type="button"
+            className="pb-btn pb-btn--ghost pb-btn--sm pb-btn--icon pb-topbar__full"
+            aria-label={fullViewLabel(full)}
+            aria-pressed={full}
+            title={fullViewLabel(full)}
+            onClick={() => window.location.assign(fullViewUrl(window.location.href, !full))}
+          >
+            <Icon name="expand" />
+          </button>
+        ) : null}
       </div>
     </header>
   );

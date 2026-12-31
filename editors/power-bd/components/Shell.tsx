@@ -9,7 +9,7 @@ import { setDriveIcon } from "@powerhousedao/shared/document-drive";
 import type { ReactNode } from "react";
 import { Suspense, useDeferredValue, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isSidebarShortcut, readSidebar, writeSidebar, type SidebarState } from "../kit/sidebar/index.js";
-import { useNarrow } from "./shared/useNarrow.js";
+import { usePhone } from "../phone/phone-sidebar.js";
 import {
   isShortcut,
   placeOf,
@@ -50,12 +50,13 @@ import { isLiveRecord, LiveRecord } from "./LiveRecord.js";
 import { currentRequest, requestOpen, useRequestedRecord } from "./shared/useOpenRecord.js";
 import { addFoldersOnServer, createOnServer, setIconOnServer } from "./serverWrites.js";
 import { useCreateRecord } from "./shared/useCreateRecord.js";
+import { Frame, type SidebarShape } from "./Frame.js";
 import { Sidebar } from "./Sidebar.js";
 import { ShellProvider } from "./ShellContext.js";
 import { PLACE_VIEWS } from "./placeViews.js";
-import { Sprite } from "./Icon.js";
 import { PlaceLoading } from "./PlaceLoading.js";
 import { TopBar } from "./TopBar.js";
+import { useSteps } from "./useSteps.js";
 import { AgentView } from "./chat/AgentView.js";
 import { ChatDock } from "./chat/ChatDock.js";
 import { ChatHolder } from "./chat/ChatHolder.js";
@@ -207,13 +208,6 @@ export function Shell({
     readSidebar(typeof window === "undefined" ? undefined : window.localStorage),
   );
   const toggleSidebar = () => setSidebar(flipSidebar);
-  // On a phone the sidebar is a drawer: closed until asked for, with its names shown, and closed again by a choice.
-  const narrow = useNarrow();
-  const [drawer, setDrawer] = useState(false);
-  const drawerOpen = narrow && drawer;
-  const sidebarShape = narrow
-    ? { state: "open" as const, onToggle: () => setDrawer(false) }
-    : { state: sidebar, onToggle: toggleSidebar };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!isSidebarShortcut(e)) return;
@@ -307,16 +301,12 @@ export function Shell({
   };
 
   // Back and Forward: the address names the place, and Connect restores the record.
-  useEffect(() => {
-    const onPop = () => {
-      reopen.current = undefined;
-      requestOpen(undefined);
-      setPlace(placeFromHash(window.location.hash) ?? "overview");
-      setInvestorRow(undefined);
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  useSteps(() => {
+    reopen.current = undefined;
+    requestOpen(undefined);
+    setPlace(placeFromHash(window.location.hash) ?? "overview");
+    setInvestorRow(undefined);
+  });
 
   // Every address carries its place. Connect's new entries (a record opened
   // or closed) and its own rewrites (a record renamed gets a new address)
@@ -393,10 +383,7 @@ export function Shell({
     goTo(cameFrom?.place ?? "overview", cameFrom?.recordId);
     setChatBeside(beside);
   };
-  const pick = (id: PlaceId) => {
-    setDrawer(false);
-    return id === "agent" ? openFull() : goTo(id);
-  };
+  const pick = (id: PlaceId) => (id === "agent" ? openFull() : goTo(id));
   const askTheAgent = () => {
     if (besideOpen) setChatBeside(false);
     else if (atAgent) leaveFull(false);
@@ -475,68 +462,75 @@ export function Shell({
     ))
   );
 
+  const sidebarView = (shape: SidebarShape) => (
+    <Suspense fallback={<Sidebar active={place} counts={countsByPlace(nodes ?? [])} {...shape} />}>
+      {ready ? (
+        <CountedSidebar active={place} nodes={nodes ?? []} {...shape} />
+      ) : (
+        <Sidebar active={place} counts={countsByPlace(nodes ?? [])} {...shape} />
+      )}
+    </Suspense>
+  );
+  // On a phone the chat has its send box where the Log button would lie.
+  const phone = usePhone();
+  const hasLogButton = !(phone && (besideOpen || atAgent));
+
   return (
     <ShellProvider value={true}>
       <PlaceProvider value={pick}>
         <ChatHolder driveId={driveId}>
-        <div className="pb-root pb-fill-height pb-fill-height--full">
-          <Sprite />
-          <div className={`pb-app${besideOpen ? " pb-app--chat" : ""}${sidebar === "rail" ? " pb-app--rail" : ""}${drawerOpen ? " pb-app--drawer" : ""}`}>
-            {drawerOpen ? <button type="button" className="pb-drawer-backdrop" aria-label="Close the menu" onClick={() => setDrawer(false)} /> : null}
-            <Suspense
-              fallback={
-                <Sidebar active={place} counts={countsByPlace(nodes ?? [])} onPick={pick} {...sidebarShape} />
-              }
-            >
-              {ready ? (
-                <CountedSidebar active={place} nodes={nodes ?? []} onPick={pick} {...sidebarShape} />
-              ) : (
-                <Sidebar active={place} counts={countsByPlace(nodes ?? [])} onPick={pick} {...sidebarShape} />
-              )}
-            </Suspense>
-            <main className="pb-main">
-              <TopBar
-                place={current}
-                record={openTitle}
-                saveState={saveState}
-                onPlace={() => pick(place)}
-                onSearch={() => setSearching(true)}
-                chatOpen={besideOpen || atAgent}
-                onChat={askTheAgent}
-                onLog={() => setLogging(true)}
-                onMenu={() => setDrawer(true)}
+        <Frame
+          hasChat={besideOpen}
+          shape={{ state: sidebar, onToggle: toggleSidebar, onPick: pick }}
+          sidebar={sidebarView}
+          over={
+            <>
+              {logging ? <CaptureDialog onClose={() => setLogging(false)} /> : null}
+              <SearchPalette
+                open={searching}
+                onClose={closeSearch}
+                onOpen={openEntry}
+                onAction={runAction}
+                error={Object.values(creators).find((c) => c.error)?.error ?? null}
               />
-              <div className={atAgent ? "pb-scroll pb-scroll--fill" : "pb-scroll"}>
-                <InvestorRowProvider value={investorRow}>
-                  {/* The first load waits here, in the place's pane; the frame is already up. */}
-                  <Suspense fallback={<PlaceLoading place={current} />}>{shown}</Suspense>
-                </InvestorRowProvider>
-              </div>
-            </main>
-            {besideOpen ? (
-              <ChatDock
-                driveId={driveId}
-                onClose={() => setChatBeside(false)}
-                onFull={() => {
-                  setPresentation("full");
-                  openFull();
-                }}
-              />
-            ) : null}
-          </div>
-          <button type="button" className="pb-fab" aria-label="Log what happened" onClick={() => setLogging(true)}>
-            <Icon name="plus" />
-            Log
-          </button>
-          {logging ? <CaptureDialog onClose={() => setLogging(false)} /> : null}
-          <SearchPalette
-            open={searching}
-            onClose={closeSearch}
-            onOpen={openEntry}
-            onAction={runAction}
-            error={Object.values(creators).find((c) => c.error)?.error ?? null}
-          />
-        </div>
+            </>
+          }
+        >
+          <main className="pb-main">
+            <TopBar
+              place={current}
+              record={openTitle}
+              saveState={saveState}
+              onPlace={() => pick(place)}
+              onSearch={() => setSearching(true)}
+              chatOpen={besideOpen || atAgent}
+              onChat={askTheAgent}
+              onLog={() => setLogging(true)}
+            />
+            <div className={atAgent ? "pb-scroll pb-scroll--fill" : "pb-scroll"}>
+              <InvestorRowProvider value={investorRow}>
+                {/* The first load waits here, in the place's pane; the frame is already up. */}
+                <Suspense fallback={<PlaceLoading place={current} />}>{shown}</Suspense>
+              </InvestorRowProvider>
+            </div>
+          </main>
+          {besideOpen ? (
+            <ChatDock
+              driveId={driveId}
+              onClose={() => setChatBeside(false)}
+              onFull={() => {
+                setPresentation("full");
+                openFull();
+              }}
+            />
+          ) : null}
+          {hasLogButton ? (
+            <button type="button" className="pb-fab" aria-label="Log what happened" onClick={() => setLogging(true)}>
+              <Icon name="plus" />
+              Log
+            </button>
+          ) : null}
+        </Frame>
         </ChatHolder>
       </PlaceProvider>
     </ShellProvider>
