@@ -5,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { ContactAction, ContactDocument } from "./names.js";
-import { assertIsContactDocument, isContactDocument } from "./names.js";
+import type { ContactAction, ContactDocument } from "../names.js";
+import { assertIsContactDocument, isContactDocument } from "../names.js";
 
 /** Hook to get a Contact document by its id */
 export function useContactDocumentById(

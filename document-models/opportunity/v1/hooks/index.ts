@@ -5,8 +5,11 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { OpportunityAction, OpportunityDocument } from "./names.js";
-import { assertIsOpportunityDocument, isOpportunityDocument } from "./names.js";
+import type { OpportunityAction, OpportunityDocument } from "../names.js";
+import {
+  assertIsOpportunityDocument,
+  isOpportunityDocument,
+} from "../names.js";
 
 /** Hook to get a Opportunity document by its id */
 export function useOpportunityDocumentById(

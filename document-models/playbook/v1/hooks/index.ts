@@ -5,8 +5,8 @@ import {
   useDocumentsInSelectedFolder,
   useSelectedDocument,
 } from "@powerhousedao/reactor-browser";
-import type { PlaybookAction, PlaybookDocument } from "./names.js";
-import { assertIsPlaybookDocument, isPlaybookDocument } from "./names.js";
+import type { PlaybookAction, PlaybookDocument } from "../names.js";
+import { assertIsPlaybookDocument, isPlaybookDocument } from "../names.js";
 
 /** Hook to get a Playbook document by its id */
 export function usePlaybookDocumentById(
