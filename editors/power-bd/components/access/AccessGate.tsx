@@ -2,7 +2,7 @@ import { RenownAuthButton, useUser } from "@powerhousedao/reactor-browser";
 import { useEffect, useState, type ReactNode } from "react";
 import { gateVerdict, type Verdict } from "../../kit/access/access.js";
 import { copyText } from "../../kit/clipboard/clipboard.js";
-import { Icon } from "../Icon.js";
+import { Icon, Sprite } from "../Icon.js";
 import { probeDrive } from "./accessApi.js";
 import {
   askTwice,
@@ -56,6 +56,7 @@ export function AccessGate({
       <div className="pb-gate">
         <div className="pb-gate__card">
           <span className="pb-gate__icon">
+            <Sprite />
             <Icon name="lock" />
           </span>
           <h1 className="pb-gate__title">Sign in to open this space</h1>
@@ -77,6 +78,7 @@ export function AccessGate({
       <div className="pb-gate">
         <div className="pb-gate__card">
           <span className="pb-gate__icon">
+            <Sprite />
             <Icon name="lock" />
           </span>
           <h1 className="pb-gate__title">Your sign-in has run out</h1>
@@ -103,6 +105,7 @@ export function AccessGate({
     <div className="pb-gate">
       <div className="pb-gate__card">
         <span className="pb-gate__icon">
+          <Sprite />
           <Icon name="lock" />
         </span>
         <h1 className="pb-gate__title">
