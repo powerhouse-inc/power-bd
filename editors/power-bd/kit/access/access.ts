@@ -36,12 +36,17 @@ export interface Grant {
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 
 /** A typed wallet address, in lower case, or what is wrong with it. */
-export function readAddress(typed: string): { address: string } | { problem: string } {
+export function readAddress(
+  typed: string,
+): { address: string } | { problem: string } {
   const text = typed.trim().toLowerCase();
   if (text === "") return { problem: "Type a wallet address." };
   return ADDRESS.test(text)
     ? { address: text }
-    : { problem: "A wallet address starts with 0x, followed by 40 letters a–f and digits." };
+    : {
+        problem:
+          "A wallet address starts with 0x, followed by 40 letters a–f and digits.",
+      };
 }
 
 /** `0xced9…8951`. */
@@ -61,7 +66,10 @@ export interface RosterRow {
 }
 
 /** The drive's grants, Manage first, each marked when it is yours. */
-export function rosterRows(grants: readonly Grant[], me: string | undefined): RosterRow[] {
+export function rosterRows(
+  grants: readonly Grant[],
+  me: string | undefined,
+): RosterRow[] {
   const mine = me?.toLowerCase();
   return grants
     .map((g) => {
@@ -77,7 +85,10 @@ export function rosterRows(grants: readonly Grant[], me: string | undefined): Ro
         grantedAt: g.createdAt,
       };
     })
-    .sort((a, b) => RANK[b.level] - RANK[a.level] || a.address.localeCompare(b.address));
+    .sort(
+      (a, b) =>
+        RANK[b.level] - RANK[a.level] || a.address.localeCompare(b.address),
+    );
 }
 
 /** What a call to the server's permission service came back with. */
@@ -97,12 +108,20 @@ const UNSAID = "Refused without a reason";
 
 /** An HTTP status and GraphQL body, as an answer. */
 export function readAnswer(status: number, body: unknown): Answer {
-  if (status === 401) return { error: "You are signed out. Sign in and try again.", forbidden: true };
-  if (status < 200 || status >= 300) return { error: `The space answered ${status}.` };
+  if (status === 401)
+    return {
+      error: "You are signed out. Sign in and try again.",
+      forbidden: true,
+    };
+  if (status < 200 || status >= 300)
+    return { error: `The space answered ${status}.` };
   const json = (body ?? {}) as GraphQLBody;
   const first = json.errors?.[0];
   if (first)
-    return { error: first.message ?? UNSAID, forbidden: first.extensions?.code === "FORBIDDEN" };
+    return {
+      error: first.message ?? UNSAID,
+      forbidden: first.extensions?.code === "FORBIDDEN",
+    };
   return { data: json.data };
 }
 
@@ -143,16 +162,25 @@ export function refusesReading(probe: Probe): boolean {
 export type Verdict =
   | { kind: "allowed" }
   | { kind: "anonymous" }
+  /** Shown as signed in, but the server no longer takes the sign-in. */
+  | { kind: "ended" }
   | { kind: "unauthorized"; address: string }
   | { kind: "unreachable"; detail: string };
 
 /**
- * The gate's verdict. Signed out, any refusal means "sign in". Signed in, any
- * refusal means "ask an admin", with the address that needs the grant.
+ * The gate's verdict. Signed out, any refusal means "sign in". Signed in, a
+ * sign-in that no longer counts means "sign in again", and only a real refusal
+ * means "ask an admin", with the address that needs the grant.
  */
-export function gateVerdict(probe: Probe, address: string | undefined): Verdict {
+export function gateVerdict(
+  probe: Probe,
+  address: string | undefined,
+): Verdict {
   if (probe.kind === "allowed" || probe.kind === "unreachable") return probe;
-  return address ? { kind: "unauthorized", address } : { kind: "anonymous" };
+  if (!address) return { kind: "anonymous" };
+  return probe.kind === "anonymous"
+    ? { kind: "ended" }
+    : { kind: "unauthorized", address };
 }
 
 export type Standing = "admin" | "member" | "off";
@@ -163,13 +191,22 @@ export type Standing = "admin" | "member" | "off";
  * means the server keeps no permission tables (access control off).
  */
 export function standingOf(answer: Answer): Standing {
-  return answer.data !== undefined ? "admin" : answer.forbidden ? "member" : "off";
+  return answer.data !== undefined
+    ? "admin"
+    : answer.forbidden
+      ? "member"
+      : "off";
 }
 
 /** Whether changing or removing this person would leave nobody able to manage access. */
-export function isLastManager(rows: readonly RosterRow[], address: string): boolean {
+export function isLastManager(
+  rows: readonly RosterRow[],
+  address: string,
+): boolean {
   const managers = rows.filter((row) => row.level === "ADMIN");
-  return managers.length === 1 && managers[0]?.address === address.toLowerCase();
+  return (
+    managers.length === 1 && managers[0]?.address === address.toLowerCase()
+  );
 }
 
 /**
@@ -178,11 +215,11 @@ export function isLastManager(rows: readonly RosterRow[], address: string): bool
  * could not say, so a server that does not answer never locks anyone out.
  */
 export function mayChange(answer: Answer): boolean | undefined {
-  const value = (answer.data as { canExecuteOperation?: unknown } | undefined)?.canExecuteOperation;
+  const value = (answer.data as { canExecuteOperation?: unknown } | undefined)
+    ?.canExecuteOperation;
   return typeof value === "boolean" ? value : undefined;
 }
 
 /** What a view-only member is told when they try to change something. */
 export const VIEW_ONLY =
   "You can view this space but not change it. Ask an admin of the space for access to edit.";
-
