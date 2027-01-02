@@ -2563,3 +2563,12 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 @media (max-width: 760px) {
   .pb-root--phone .pb-share__panel { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* iOS enlarges the page for a field whose letters are smaller than 16px, and
+   doesn't go back by itself. Only iPhones and iPads know
+   -webkit-touch-callout. */
+@supports (-webkit-touch-callout: none) {
+  .pb-root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
+    font-size: 16px !important;
+  }
+}
