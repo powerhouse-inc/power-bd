@@ -2541,6 +2541,12 @@ a.pb-ref__title:focus-visible { outline: 2px solid var(--pb-accent); outline-off
 /* A phone gives the app the whole screen, so what lies at its foot keeps clear of the screen's edge. */
 .pb-root--phone .pb-topbar { padding-left: 4px; }
 .pb-root--phone .pb-topbar__menu { width: 44px; height: 44px; }
+/* iOS blurs what lies at the upper edge of a page, unless it is sticky and has
+   a colour, which iOS then also puts behind the clock. Nothing moves by it. Only
+   iPhones and iPads know -webkit-touch-callout. */
+@supports (-webkit-touch-callout: none) {
+  .pb-root--phone .pb-topbar { position: sticky; top: 0; background: var(--pb-bg); }
+}
 .pb-root--phone .pb-scroll,
 .pb-root--phone .pb-chat { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .pb-root--phone .pb-fab { bottom: calc(var(--pb-s-4) + env(safe-area-inset-bottom, 0px)); }
